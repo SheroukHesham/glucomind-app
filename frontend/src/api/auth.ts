@@ -1,9 +1,12 @@
+// import { auth } from "../../firebase";
+import { auth } from "../firebase";
 import { API } from "../config/api";
 import { apiFetch } from "./client";
 
 export interface LoginResult {
   accessToken: string;
   user: { id: string; name: string; email: string };
+  firebaseToken: string;
 }
 
 export type DevicePlatform = "android" | "ios" | "web";
@@ -29,16 +32,17 @@ export async function syncDeviceAfterLogin(
   },
 ): Promise<void> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const authToken = token ?? (await auth.currentUser?.getIdToken());
   await apiFetch(`${API.user}/users/me/settings`, {
     method: "PUT",
-    token,
+    token: authToken,
     body: { timezone },
   });
 
   if (device.fcmToken) {
     await apiFetch(`${API.user}/devices/token`, {
       method: "PUT",
-      token,
+      token: authToken,
       body: {
         fcmToken: device.fcmToken,
         platform: device.platform,
@@ -49,13 +53,14 @@ export async function syncDeviceAfterLogin(
 }
 
 /** Call on logout, before discarding the access token. */
-export function unregisterDevice(
+export async function unregisterDevice(
   token: string,
   fcmToken: string,
 ): Promise<void> {
+  const authToken = token ?? (await auth.currentUser?.getIdToken());
   return apiFetch(`${API.user}/logout`, {
     method: "POST",
-    token,
+    token: authToken,
     body: { fcmToken },
   });
 }

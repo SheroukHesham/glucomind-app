@@ -8,6 +8,8 @@
     "scheme": "glucofrontend",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.glucomind.myapp",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "icon": "./assets/expo.icon"
     },
     "android": {
@@ -19,7 +21,6 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -29,7 +30,16 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-notifications",
+      "@react-native-firebase/app",
+      ["./plugins/pin-firebase-bom.js", { "bom": "34.17.0" }],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",
@@ -38,7 +48,10 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-build-properties",
+      "@react-native-firebase/messaging",
+      "@react-native-firebase/auth"
     ],
     "experiments": {
       "typedRoutes": true,

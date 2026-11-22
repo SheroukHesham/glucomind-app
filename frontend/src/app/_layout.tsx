@@ -3,6 +3,7 @@ import "@/global.css";
 import { ThemeProvider } from "@react-navigation/native";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { View } from "react-native";
@@ -17,16 +18,22 @@ import {
 } from "../lib/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
+import { useAuthBootstrap } from "@/hooks/useAuthBootstrap";
+
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const isLoggedIn = true;
-
   const { colorScheme } = useColorScheme();
 
   const scheme: ColorScheme = colorScheme === "dark" ? "dark" : "light";
 
   const colors = THEME[scheme];
   const queryClient = new QueryClient();
+  const user = useAuthBootstrap();
+
+  // Keep the splash screen up until Firebase has restored the saved session.
+  if (user === undefined) return null;
+  SplashScreen.hideAsync();
   return (
     <QueryClientProvider client={queryClient}>
       <StoreProvider>
@@ -59,7 +66,7 @@ export default function RootLayout() {
                   },
                 }}
               >
-                <Stack.Protected guard={!isLoggedIn} redirectTo={"/(tabs)"}>
+                <Stack.Protected guard={!user} redirectTo={"/(tabs)"}>
                   <Stack.Screen
                     name="register"
                     options={{ headerShown: false }}
@@ -67,7 +74,7 @@ export default function RootLayout() {
                   <Stack.Screen name="login" options={{ headerShown: false }} />
                 </Stack.Protected>
 
-                <Stack.Protected guard={isLoggedIn} redirectTo={"/login"}>
+                <Stack.Protected guard={!!user} redirectTo={"/login"}>
                   <Stack.Screen
                     name="(tabs)"
                     options={{ headerShown: false }}

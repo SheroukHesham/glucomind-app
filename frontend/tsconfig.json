@@ -4,7 +4,8 @@
     "strict": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@/assets/*": ["./assets/*"]
+      "@/assets/*": ["./assets/*"],
+      "@firebase/auth": ["./node_modules/@firebase/auth/dist/rn/index.d.ts"]
     }
   },
   "include": [

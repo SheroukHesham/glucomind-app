@@ -2,6 +2,8 @@ import jwt from "jsonwebtoken";
 import { AppError } from "./errors";
 import { publishDeviceToken, publishUserSettings } from "./Kafka/producers";
 import { IAuthData } from "./interfaces";
+import "./firebase"; // side effect: initializes the default app
+import { getAuth } from "firebase-admin/auth";
 import {
   deleteUserById,
   getUserById,
@@ -9,7 +11,7 @@ import {
   updateUser,
   verifyUserCredentials,
 } from "./db";
-import { sendMedicationEvents } from "./Kafka/producers";
+// import { sendMedicationEvents } from "./Kafka/producers";
 import {
   DeviceTokenValue,
   isDevicePlatform,
@@ -18,8 +20,9 @@ import { JWT_EXPIRES_IN, JWT_SECRET } from "./config";
 import { isValidTimezone } from "./Kafka/contracts/user-settings";
 
 export interface LoginResult {
-  accessToken: string;
+  // accessToken: string;
   user: { id: string; name: string; email: string };
+  firebaseToken: string;
 }
 
 export class UserService {
@@ -29,24 +32,26 @@ export class UserService {
     return saveUser(userData);
   }
 
-  /** Authenticates and issues an access token. FCM tokens are NOT handled here any more. */
   async login(credentials: {
     email: string;
     password: string;
   }): Promise<LoginResult> {
-    const user = await verifyUserCredentials({
-      email: credentials.email,
-      password: credentials.password,
-    });
+    const user = await verifyUserCredentials(credentials);
     if (!user)
       throw new AppError("Invalid email or password", "INVALID_CREDENTIALS");
 
     const id = user._id.toString();
-    const accessToken = jwt.sign({ sub: id }, JWT_SECRET, {
-      algorithm: "HS256",
-      expiresIn: JWT_EXPIRES_IN,
-    });
-    return { accessToken, user: { id, name: user.name, email: user.email } };
+    // const accessToken = jwt.sign({ sub: id }, JWT_SECRET, {
+    //   algorithm: "HS256",
+    //   expiresIn: JWT_EXPIRES_IN,
+    // });
+    const firebaseToken = await getAuth().createCustomToken(id);
+
+    return {
+      // accessToken,
+      firebaseToken,
+      user: { id, name: user.name, email: user.email },
+    };
   }
 
   /**

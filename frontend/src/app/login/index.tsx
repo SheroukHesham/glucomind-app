@@ -1,7 +1,9 @@
+import { login } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
+import { useLogin } from "@/lib/queries/auth";
 import { LoginFormValues, loginSchema } from "@/validations";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { router } from "expo-router";
@@ -9,6 +11,7 @@ import { useRef } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Toast from "react-native-toast-message";
 
 export default function Index() {
   const form = useForm<LoginFormValues>({
@@ -19,10 +22,16 @@ export default function Index() {
 
   const passwordRef = useRef(null);
 
-  const onSubmit = (data: LoginFormValues) => {
+  const login = useLogin();
+  const onSubmit = async (data: LoginFormValues) => {
     console.log(data);
-
-    router.push("/(tabs)");
+    try {
+      await login.mutateAsync({ email: data.email, password: data.password });
+      router.push("/(tabs)");
+    } catch (err) {
+      console.log(err);
+      Toast.show({ type: "error", text1: "An error occurred logging in." });
+    }
   };
 
   return (

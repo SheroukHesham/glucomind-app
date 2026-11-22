@@ -1,3 +1,4 @@
+name: glucomindmicroservices
 services:
   zookeeper:
     image: bitnami/zookeeper:3.9
@@ -69,14 +70,18 @@ services:
     container_name: user-service
     ports:
       - "3001:3001"
+    secrets:
+      - firebase-key
     env_file:
       - ./services/user-service/.env
     environment:
       - MONGO_URI=mongodb://mongodb:27017/userdb
       - KAFKA_BROKER=kafka:9092
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env (see .env.example)}
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase-key
     volumes:
       - ./libs/kafka-utils/wait-for-kafka.sh:/wait-for-kafka.sh:ro
+      - ./secrets/firebase-key.json:/run/secrets/firebase-key:ro
       - ./services/user-service:/app
       - /app/node_modules
     stdin_open: true
@@ -95,6 +100,8 @@ services:
       context: ./services/cgm-service
       target: dev
     container_name: cgm-service
+    secrets:
+      - firebase-key
     ports:
       - "3000:3000"
       # 4000 (sensor WebSocket) stays internal: the simulated sensors run inside this container.
@@ -109,9 +116,11 @@ services:
       - SIM_INTERVAL_SECONDS=300
       - SIMULATE_SENSORS=true
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env (see .env.example)}
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase-key
     volumes:
       - ./libs/kafka-utils/wait-for-kafka.sh:/wait-for-kafka.sh:ro
       - ./services/cgm-service:/app
+      - ./secrets/firebase-key.json:/run/secrets/firebase-key:ro
       - /app/node_modules
     stdin_open: true
     tty: true
@@ -254,31 +263,6 @@ services:
       - ./infra/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     restart: unless-stopped
 
-  # ---------------------------------------------------------------------------
-  # Expo dev server (Metro). The phone / emulator connects to it on port 8081.
-  # REACT_NATIVE_PACKAGER_HOSTNAME must be your computer's LAN IP, otherwise the QR code
-  # contains the container's private Docker IP and the phone cannot reach it.
-  # ---------------------------------------------------------------------------
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     target: dev
-  #   container_name: frontend
-  #   ports:
-  #     - "8081:8081"
-  #   environment:
-  #     - REACT_NATIVE_PACKAGER_HOSTNAME=${HOST_IP:-localhost}
-  #     - EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL:-http://localhost:8080/api}
-  #     - EXPO_NO_TELEMETRY=1
-  #   volumes:
-  #     - ./frontend:/app
-  #     - /app/node_modules
-  #   stdin_open: true # lets the QR code render in `docker-compose logs frontend`
-  #   tty: true
-  #   command: npx expo start ${EXPO_START_FLAGS:---lan}
-  #   depends_on:
-  #     - gateway
-
   frontend:
     build:
       context: ./frontend
@@ -293,6 +277,8 @@ services:
       # - REACT_NATIVE_PACKAGER_HOSTNAME=${HOST_IP:-localhost}
       # - EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL:-http://localhost:8080/api}
       # - EXPO_NO_TELEMETRY=1
+    env_file:
+      - "./frontend/.env"
     develop:
       watch:
         - action: sync
