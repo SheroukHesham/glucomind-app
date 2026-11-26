@@ -1,4 +1,4 @@
-const admin = require("../firebase");
+const { getAuth } = require("../firebase");
 
 /**
  * Verifies a Firebase ID token (or, during the transition, a legacy user-service JWT).
@@ -9,7 +9,7 @@ async function verifyAccessToken(token) {
   if (typeof token !== "string" || token === "") return null;
 
   try {
-    const decoded = await admin.auth().verifyIdToken(token);
+    const decoded = await getAuth().verifyIdToken(token);
     return { userId: decoded.uid, expiresAtMs: decoded.exp * 1000 };
   } catch (error) {
     console.error("[WS AUTH] token rejected:", {

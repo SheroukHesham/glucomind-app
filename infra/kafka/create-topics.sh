@@ -53,7 +53,7 @@ create_topic() {
 create_topic glucose-events 3 1
 
 # User -> Medication / Recommender
-create_topic medication-creation-events 3 1
+# create_topic medication-creation-events 3 1
 create_topic user-creation-events 3 1
 create_topic user-settings 3 1 cleanup.policy=compact
 
@@ -62,11 +62,11 @@ create_topic device-tokens 3 1 cleanup.policy=compact
 
 # Registration workflow
 create_topic registration 3 1
-create_topic registration.diet.command 3 1
+# create_topic registration.diet.command 3 1
 # create_topic registration.emergency.command 3 1
 # create_topic registration.medication.command 3 1
-create_topic registration.result 3 1
-create_topic registration.completed 3 1
+# create_topic registration.result 3 1
+# create_topic registration.completed 3 1
 
 echo ""
 echo "Topics ready:"

@@ -1,7 +1,8 @@
 const axios = require("axios");
 const path = require("path");
 const { spawn } = require("child_process");
-const { archiveUserMealPlan, saveMealPlan } = require("../db");
+const { archiveUserMealPlan, saveMealPlan } = require("../models/mealPlan");
+const { getUserById: getUser } = require("../models/userProfile");
 
 const USER_SERVICE_URL =
   process.env.USER_SERVICE_URL || "http://user-service:3001";
@@ -17,8 +18,8 @@ const GENERATION_TIMEOUT_MS = Number(
  */
 async function getUserById(userId) {
   try {
-    const response = await axios.get(`${USER_SERVICE_URL}/user/${userId}`);
-    return response.data;
+    const user = await getUser(userId);
+    return user;
   } catch (error) {
     console.error("Error fetching user:", error.message);
     return null;
@@ -31,11 +32,11 @@ async function getUserById(userId) {
  */
 async function fetchUser(userId) {
   try {
-    const response = await axios.get(`${USER_SERVICE_URL}/user/${userId}`);
-    return response.data;
+    const user = await getUser(userId);
+    return user;
   } catch (error) {
-    if (error.response && error.response.status === 404) return null;
-    throw error;
+    console.error("Error fetching user:", error.message);
+    return null;
   }
 }
 

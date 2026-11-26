@@ -12,6 +12,32 @@ const optionalString = (value: unknown): string | undefined =>
 export function createAuthRouter(userService: UserService): Router {
   const router = Router();
 
+  router.post("/register", async (req, res): Promise<void> => {
+    const { email, password, name } = (req.body ?? {}) as Record<
+      string,
+      unknown
+    >;
+    if (
+      !isNonEmptyString(email) ||
+      !isNonEmptyString(password) ||
+      !isNonEmptyString(name)
+    ) {
+      res.status(400).json({ error: "Name, Email and password are required." });
+      return;
+    }
+
+    try {
+      res.status(200).json(await userService.registerUser(req.body));
+    } catch (error) {
+      if (error instanceof AppError && error.code === "INVALID_CREDENTIALS") {
+        res.status(401).json({ error: error.message });
+        return;
+      }
+      console.error("Registration failed:", error);
+      res.status(500).json({ error: "Registration failed" });
+    }
+  });
+
   // POST /login  { email, password }  ->  { accessToken, user }
   router.post("/login", async (req, res): Promise<void> => {
     const { email, password } = (req.body ?? {}) as Record<string, unknown>;

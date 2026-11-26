@@ -74,7 +74,7 @@ export interface CgmStreamOptions {
   /** ws:// or wss:// address of the stream endpoint. */
   url: string;
   /** Called on every (re)connect, so an expired token can be replaced. */
-  getToken: () => string | null;
+  getToken: () => Promise<string | null> | string | null;
   onReading: (reading: GlucoseReading) => void;
   onStatus?: (status: StreamStatus) => void;
   /** Called each time the stream is ready: fetch a REST snapshot here to cover any gap. */
@@ -122,7 +122,7 @@ export class CgmStreamClient {
     if (this.running) return;
     this.running = true;
     this.attempt = 0;
-    this.connect();
+    void this.connect();
   }
 
   /** Closes the connection and stops reconnecting (app in background, logout). */
@@ -155,19 +155,25 @@ export class CgmStreamClient {
     }
   }
 
-  private connect(): void {
-    const token = this.options.getToken();
-    // console.log("connection token: " + token);
+  private async connect(): Promise<void> {
+    this.setStatus(this.attempt === 0 ? "connecting" : "reconnecting");
+    const id = ++this.connectionId;
+
+    let token: string | null = null;
+    try {
+      token = await this.options.getToken();
+    } catch {
+      token = null;
+    }
+    if (id !== this.connectionId || !this.running) return; // stopped while waiting
+
     if (!token) {
       this.setStatus("unauthorized");
       this.running = false;
-      console.log("!token", token);
       return;
     }
 
-    this.setStatus(this.attempt === 0 ? "connecting" : "reconnecting");
     const WS = this.options.WebSocketImpl ?? WebSocket;
-    const id = ++this.connectionId;
     const ws = new WS(this.options.url);
     this.ws = ws;
 
@@ -240,7 +246,7 @@ export class CgmStreamClient {
     const delay = exponential / 2 + Math.random() * (exponential / 2); // jitter: avoid a thundering herd
     this.attempt++;
     this.reconnectTimer = setTimeout(() => {
-      if (this.running) this.connect();
+      if (this.running) void this.connect();
     }, delay);
   }
 }

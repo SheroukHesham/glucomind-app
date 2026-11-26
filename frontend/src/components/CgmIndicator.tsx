@@ -73,7 +73,7 @@ export default function GlucoseGauge({ value }: { value: number }) {
               x2="100%" // End at the right
               y2="100%" // End at the bottom (Creates a diagonal gradient)
             >
-              <Stop offset="0%" stopColor="#3AB119s" stopOpacity="1" />
+              <Stop offset="0%" stopColor="#3AB119" stopOpacity="1" />
               <Stop offset="50%" stopColor="#31b44b" stopOpacity="1" />
               <Stop offset="100%" stopColor="#202f1c" stopOpacity="1" />
             </LinearGradient>

@@ -8,6 +8,7 @@ import {
   StreamStatus,
   newest,
 } from "@/api/cgmStream";
+import { auth } from "@/firebase";
 
 const log = (...args: unknown[]) => {
   if (__DEV__) console.log("[live]", ...args);
@@ -27,60 +28,32 @@ const log = (...args: unknown[]) => {
  *
  * In development the hook prints "[live] ..." lines that show exactly where it stops.
  */
-export function useLiveGlucose(userId: string | null, token: string | null) {
+const getFreshToken = async (): Promise<string | null> =>
+  (await auth.currentUser?.getIdToken()) ?? null;
+
+export function useLiveGlucose(userId: string | null) {
   const [reading, setReading] = useState<GlucoseReading | null>(null);
   const [status, setStatus] = useState<StreamStatus>("idle");
   const [lastClose, setLastClose] = useState<CloseInfo | null>(null);
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
-
-  // if (token) {
-  //   try {
-  //     const payload = JSON.parse(
-  //       atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-  //     );
-
-  //     log("WebSocket token claims:", {
-  //       sub: payload.sub,
-  //       iat: new Date(payload.iat * 1000).toISOString(),
-  //       exp: new Date(payload.exp * 1000).toISOString(),
-  //       currentTime: new Date().toISOString(),
-  //     });
-  //   } catch {
-  //     log("Could not decode WebSocket token claims");
-  //   }
-  // }
   useEffect(() => {
-    if (!userId || !token) {
-      log(
-        "waiting: userId =",
-        userId ? "ok" : "MISSING",
-        "| token =",
-        token ? "ok" : "MISSING",
-      );
-      return;
-    }
-    // log("starting for user", userId, "->", CGM_STREAM_URL);
+    if (!userId) return;
     let cancelled = false;
 
     const loadSnapshot = async () => {
       try {
+        const token = await getFreshToken();
+        if (!token) return;
         const snapshot = await fetchCurrentReading(userId, token);
-        // log(
-        //   "snapshot:",
-        //   snapshot ?? "none stored yet (404/500 from the server)",
-        // );
-        if (!cancelled && snapshot)
-          setReading((current) => newest(current, snapshot));
+        if (!cancelled && snapshot) setReading((c) => newest(c, snapshot));
       } catch (error) {
         log("snapshot request failed:", error);
       }
     };
+
     const client = new CgmStreamClient({
       url: CGM_STREAM_URL,
-      getToken: () => tokenRef.current,
+      getToken: getFreshToken,
       onReading: (next) => {
-        // log("reading received:", next);
         setReading((current) => newest(current, next));
       },
       onStatus: (next) => {
@@ -108,7 +81,7 @@ export function useLiveGlucose(userId: string | null, token: string | null) {
       subscription.remove();
       client.stop();
     };
-  }, [userId, token]);
+  }, [userId]);
 
   return { reading, status, lastClose };
 }

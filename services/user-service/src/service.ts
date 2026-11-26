@@ -1,8 +1,11 @@
-import jwt from "jsonwebtoken";
 import { AppError } from "./errors";
-import { publishDeviceToken, publishUserSettings } from "./Kafka/producers";
+import {
+  publishDeviceToken,
+  publishRegistration,
+  publishUserSettings,
+} from "./Kafka/producers";
 import { IAuthData } from "./interfaces";
-import "./firebase"; // side effect: initializes the default app
+import "./firebase";
 import { getAuth } from "firebase-admin/auth";
 import {
   deleteUserById,
@@ -11,16 +14,14 @@ import {
   updateUser,
   verifyUserCredentials,
 } from "./db";
-// import { sendMedicationEvents } from "./Kafka/producers";
 import {
   DeviceTokenValue,
   isDevicePlatform,
 } from "./Kafka/contracts/device-tokens";
-import { JWT_EXPIRES_IN, JWT_SECRET } from "./config";
 import { isValidTimezone } from "./Kafka/contracts/user-settings";
+import { DietSlice } from "./Kafka/contracts/registration";
 
 export interface LoginResult {
-  // accessToken: string;
   user: { id: string; name: string; email: string };
   firebaseToken: string;
 }
@@ -28,8 +29,41 @@ export interface LoginResult {
 export class UserService {
   constructor() {}
 
-  async registerUser(userData: IAuthData) {
-    return saveUser(userData);
+  async registerUser(registrationData: IAuthData & DietSlice) {
+    const {
+      age,
+      dailyCalories,
+      dietaryRestrictions,
+      dislikedMeals,
+      email,
+      gender,
+      likedMeals,
+      medicalConditions,
+      name,
+      password,
+    } = registrationData;
+
+    const userData: IAuthData = {
+      age,
+      email,
+      gender,
+      name,
+      password,
+      status: "PENDING",
+    };
+    const user = await saveUser(userData);
+    if (user) {
+      const dietInfo: DietSlice = {
+        age,
+        dailyCalories,
+        dietaryRestrictions,
+        dislikedMeals,
+        gender,
+        likedMeals,
+        medicalConditions,
+      };
+      publishRegistration("user-success", user._id, { payload: dietInfo });
+    }
   }
 
   async login(credentials: {
@@ -39,16 +73,16 @@ export class UserService {
     const user = await verifyUserCredentials(credentials);
     if (!user)
       throw new AppError("Invalid email or password", "INVALID_CREDENTIALS");
+    if (user.status === "PENDING")
+      throw new AppError(
+        "User Registration Pending, Try again after a few minutes.",
+        "PENDING_USER",
+      );
 
     const id = user._id.toString();
-    // const accessToken = jwt.sign({ sub: id }, JWT_SECRET, {
-    //   algorithm: "HS256",
-    //   expiresIn: JWT_EXPIRES_IN,
-    // });
     const firebaseToken = await getAuth().createCustomToken(id);
 
     return {
-      // accessToken,
       firebaseToken,
       user: { id, name: user.name, email: user.email },
     };

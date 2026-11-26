@@ -22,10 +22,7 @@ import { useColorScheme } from "nativewind";
 //todo: trend arrow
 export default function Index() {
   const userId = "6a51438c0d07989baea70cd5";
-  const { reading, status } = useLiveGlucose(
-    userId,
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YTUxNDM4YzBkMDc5ODliYWVhNzBjZDUiLCJpYXQiOjE3OTQzMDQzNTksImV4cCI6MTc5NDMwNzk1OX0.9wsZPw82AHEN6IKHxqnc7Un7Tgx1uWasGbB5XkHBI7w",
-  );
+  const { reading, status } = useLiveGlucose(userId);
   const { colorScheme } = useColorScheme();
 
   const { data, error, isFetching, isFetched } = useQuery({

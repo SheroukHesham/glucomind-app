@@ -22,12 +22,7 @@ mongoose
 
 mongoose.connection.on("connected", () => {});
 
-// TODO: Update schema to only contain
-//  User profile and account information
-//  all other information is sent to other microservices
-
 const userSchema = new mongoose.Schema({
-  // TODO: add user authentication and authorization
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   name: { type: String, required: true },
@@ -37,42 +32,36 @@ const userSchema = new mongoose.Schema({
     required: true,
     enum: ["Male", "Female"],
   },
-  // emergencyContacts: [
-  //   {
-  //     name: String,
-  //     phone: String,
-  //     email: String,
-  //     fcmTokens: { type: [String], default: [] }, // optional, if contact has app and FCM tokens
-  //   },
-  // ],
-  // dietaryRestrictions: [String],
-  // dailyCalories: Number,
-  // medications: [{ name: String, time: String }],
-  // likedRecipes: [String],
-  // dislikedRecipes: [String],
-  // medicalConditions: [String],
+  status: { type: String, required: true, enum: ["PENDING", "COMPLETED"] },
 });
 
 const User = mongoose.model("User", userSchema);
 
-export async function saveUser(userData: IAuthData) {
-  // TODO: only save needed user information and the rest is sent to other microservices
+export async function saveUser(userData: IAuthData): Promise<IUserData> {
   try {
     const user = new User(userData);
     const savedUser = await user.save();
 
-    return savedUser;
+    return { ...savedUser, _id: savedUser._id.toString() };
   } catch (error) {
     console.error("Error saving user:", error);
   }
 }
 
-export async function updateUser(userId: string, updatedData: IUserData) {
+export async function updateUser(
+  userId: string,
+  updatedData: Partial<IUserData>,
+) {
   try {
-    const updatedUser = await User.findByIdAndUpdate(userId, updatedData, {
-      new: true,
-      runValidators: true,
-    });
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { ...updatedData },
+      {
+        new: true,
+        runValidators: true,
+        upsert: true,
+      },
+    );
     if (updatedUser) {
       return updatedUser;
     }
@@ -118,5 +107,14 @@ export async function verifyUserCredentials({
   } catch (error) {
     console.error("Error verifying user credentials:", error);
     return null;
+  }
+}
+
+export async function activateUser(userId: string) {
+  try {
+    const user = await updateUser(userId, { status: "COMPLETED" });
+    return user;
+  } catch (error) {
+    console.error("Error Activating user ", userId);
   }
 }

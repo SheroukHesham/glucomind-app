@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { createAuthRouter } from "./routes/auth.routes";
 import { UserService } from "./service";
+import { startRegistrationConsumer } from "./Kafka/consumers";
 const userService = new UserService();
 const { createSettingsRouter } = require("./routes/settings.routes");
 
@@ -100,6 +101,10 @@ app.delete("/user/:id", async (req, res) => {
   }
 });
 
+startRegistrationConsumer().catch((err) => {
+  console.error("registration consumer failed to start:", err);
+  process.exit(1);
+});
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`User Management Service on port ${PORT}`);
 });

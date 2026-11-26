@@ -1,9 +1,10 @@
 export interface IUserData {
+  _id?: string;
   email: string;
   name: string;
-  phoneNumber: string;
-  age: number;
+  age: string;
   gender: "Male" | "Female";
+  status: "PENDING" | "COMPLETED";
 }
 
 export interface IAuthData extends IUserData {
