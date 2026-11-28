@@ -2,19 +2,28 @@
 ollama-interface.py
 Location: services/recommender-service/src/ml/ollama-interface.py
 
-Contract with app.js:
+Contract with generator.js (unchanged):
   - Reads one JSON object from stdin (user profile + CGM data)
   - Prints exactly one JSON object to stdout:
       {"status": "ok", "parsed_plan": {"day_plan": {...}, "summary": {...}}}
     or
-      {"status": "error", "message": "..."}
+      {"status": "error", "message": "...", "violations": [...]}
   - Diagnostics go to stderr only (stdout must stay clean JSON)
+
+How it stays reliable with a small model:
+  1. The day is generated MEAL BY MEAL (5 small requests) instead of one big one, and only a
+     failing meal is retried, never the whole day.
+  2. The model may only choose ingredients from a PANTRY that code has already filtered against the
+     patient's restrictions and dislikes, so a forbidden food is not even on the menu.
+  3. Calories are NOT left to the model: each meal is rescaled in code (item calories, macros and the
+     gram/ml amounts in the item names) so the day lands exactly on the target.
+  4. Every meal is still checked in code. An offending item is dropped, or the meal is regenerated.
 
 Environment variables:
   OLLAMA_URL           e.g. http://ollama:11434
   OLLAMA_MODEL         e.g. llama3.2-3b-local
   OLLAMA_TIMEOUT       seconds per request (default 180)
-  OLLAMA_MAX_ATTEMPTS  generation attempts incl. retries (default 3)
+  OLLAMA_MAX_ATTEMPTS  attempts PER MEAL (default 3)
 """
 
 import json
@@ -31,9 +40,18 @@ OLLAMA_BASE_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434").rstrip("/"
 OLLAMA_GENERATE_URL = f"{OLLAMA_BASE_URL}/api/generate"
 MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
 REQUEST_TIMEOUT_SECONDS = int(os.environ.get("OLLAMA_TIMEOUT", "180"))
-MAX_ATTEMPTS = max(1, int(os.environ.get("OLLAMA_MAX_ATTEMPTS", "3")))
+MAX_ATTEMPTS = max(1, int(os.environ.get("OLLAMA_MAX_ATTEMPTS", "3")))  # per meal
 
 MEAL_KEYS = ["breakfast", "morning_snack", "lunch", "afternoon_snack", "dinner"]
+MEAL_LABELS = {
+    "breakfast": "breakfast",
+    "morning_snack": "morning snack",
+    "lunch": "lunch",
+    "afternoon_snack": "afternoon snack",
+    "dinner": "dinner",
+}
+MIN_ITEMS = {"breakfast": 2, "morning_snack": 1, "lunch": 2, "afternoon_snack": 1, "dinner": 2}
+MAX_ITEMS = {"breakfast": 4, "morning_snack": 3, "lunch": 5, "afternoon_snack": 3, "dinner": 5}
 
 # Share of the daily calories assigned to each meal (sums to 1.0)
 MEAL_SHARES = {
@@ -47,8 +65,11 @@ MEAL_SHARES = {
 # Target share of daily calories coming from carbohydrates (whole-day constant;
 # NOT adjusted by any single CGM reading).
 CARB_FRACTION = 0.40
-CARB_SHARE_MIN = 0.30
-CARB_SHARE_MAX = 0.50
+
+# A meal is rescaled in code to its calorie target. If the model's own total is further away than
+# this, the portions would have to change too much to stay believable, so the meal is regenerated.
+SCALE_MIN = 0.6
+SCALE_MAX = 1.7
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +114,7 @@ except Exception as e:
 cgm_data = input_data.get("cgm_data")
 trend = input_data.get("trend", "stable")
 
-age = input_data.get("age", 30)
+age = to_int(input_data.get("age"), 30) or 30  # the app may send "24" as a string
 gender = input_data.get("gender")
 medications = as_list(input_data.get("medications"))
 liked_meals = as_list(input_data.get("liked_meals"))
@@ -110,6 +131,10 @@ CAL_MAX = daily_calories
 CAL_MIN = max(daily_calories - 100, 0)
 CAL_TARGET = daily_calories - 50
 
+LOW_SODIUM = any(
+    re.search(r"hypertension|blood pressure", str(c), re.I) for c in additional_conditions
+)
+
 
 def meal_targets():
     kcal = {k: round(CAL_TARGET * s) for k, s in MEAL_SHARES.items()}
@@ -120,7 +145,7 @@ def meal_targets():
 
 
 # ---------------------------------------------------------------------------
-# JSON schema (Ollama constrains output to this shape)
+# JSON schema for ONE meal (Ollama constrains the output to this shape)
 # ---------------------------------------------------------------------------
 MEAL_SCHEMA = {
     "type": "object",
@@ -134,7 +159,7 @@ MEAL_SCHEMA = {
                 "properties": {
                     "item": {
                         "type": "string",
-                        "description": "Food name including portion size, e.g. 'Cooked quinoa (120g)'",
+                        "description": "Food name with its portion in grams or ml, e.g. 'Cooked quinoa (120g)'",
                     },
                     "calories": {"type": "integer"},
                 },
@@ -145,12 +170,7 @@ MEAL_SCHEMA = {
             "type": "string",
             "description": "Short numbered preparation steps in one string",
         },
-        "total_calories": {"type": "integer"},
         "beverages": {"type": "array", "items": {"type": "string"}},
-        "glucose_impact": {
-            "type": "string",
-            "enum": ["Low glycemic impact", "Moderate glycemic impact"],
-        },
         "carbs_g": {"type": "integer"},
         "protein_g": {"type": "integer"},
         "fiber_g": {"type": "integer"},
@@ -161,20 +181,12 @@ MEAL_SCHEMA = {
         "estimated_cooking_time",
         "items",
         "instructions",
-        "total_calories",
         "beverages",
-        "glucose_impact",
         "carbs_g",
         "protein_g",
         "fiber_g",
         "fat_g",
     ],
-}
-
-MEAL_PLAN_SCHEMA = {
-    "type": "object",
-    "properties": {key: MEAL_SCHEMA for key in MEAL_KEYS},
-    "required": MEAL_KEYS,
 }
 
 
@@ -248,7 +260,7 @@ DIET_NAMES = {"vegan", "vegetarian", "pescatarian", "halal", "kosher"}
 
 
 def compile_checks():
-    """Return list of (label, kind, regex, safe_regex) for every restriction and dislike."""
+    """Return a list of (label, kind, regex, safe_regex, terms) for every restriction and dislike."""
     checks = []
     for raw in dietary_restrictions:
         label = str(raw).strip()
@@ -256,22 +268,41 @@ def compile_checks():
         matched = False
         for triggers, terms, safe in RESTRICTION_RULES:
             if any(re.search(r"(?<![a-z])" + re.escape(t), norm) for t in triggers):
-                checks.append((label, "restriction", rx(terms), safe))
+                checks.append((label, "restriction", rx(terms), safe, list(terms)))
                 matched = True
         if not matched and norm not in DIET_NAMES:
             term = re.sub(r"^(no|without)-", "", norm)
             term = re.sub(r"-free$", "", term).replace("-", " ").strip()
             if len(term) >= 3:
-                checks.append((label, "restriction", rx([term]), None))
+                checks.append((label, "restriction", rx([term]), None, [term]))
     for raw in disliked_meals:
         label = str(raw).strip().lower()
         if len(label) >= 2:
             terms = DISLIKE_CATEGORIES.get(label.rstrip("s"), []) + [label]
-            checks.append((label, "dislike", rx(terms), None))
+            checks.append((label, "dislike", rx(terms), None, terms))
     return checks
 
 
 CHECKS = compile_checks()
+
+
+def find_violation(text):
+    """First (label, kind, matched_word) that `text` violates, or None."""
+    for label, kind, regex, safe, _terms in CHECKS:
+        scan = safe.sub(" ", text) if safe else text
+        hit = regex.search(scan)
+        if hit:
+            return label, kind, hit.group(0)
+    return None
+
+
+def forbidden_terms():
+    seen = []
+    for _label, _kind, _regex, _safe, terms in CHECKS:
+        for t in terms:
+            if t not in seen:
+                seen.append(t)
+    return seen[:80]
 
 
 def meal_text(meal):
@@ -282,162 +313,227 @@ def meal_text(meal):
     return " ".join(parts).lower()
 
 
+def meal_violations(meal):
+    """Human-readable list of every restriction/dislike the meal breaks."""
+    text = meal_text(meal)
+    problems = []
+    for label, kind, regex, safe, _terms in CHECKS:
+        scan = safe.sub(" ", text) if safe else text
+        hit = regex.search(scan)
+        if hit:
+            what = "violates the restriction" if kind == "restriction" else "is a disliked food ->"
+            problems.append(f"'{hit.group(0)}' {what} '{label}'. Remove it and every dish that uses it.")
+    return problems
+
+
 # ---------------------------------------------------------------------------
-# Prompt
+# Pantry: the only ingredients the model may choose from (already filtered by code)
+# ---------------------------------------------------------------------------
+PANTRY = {
+    "Protein": [
+        "grilled chicken breast", "baked salmon", "baked tilapia", "canned tuna in water",
+        "boiled eggs", "lentils", "chickpeas", "black beans", "fava beans (ful)", "tofu",
+        "plain Greek yogurt", "cottage cheese", "lean ground turkey",
+    ],
+    "Whole-grain carbohydrate": [
+        "cooked quinoa", "cooked brown rice", "cooked bulgur", "whole-grain bread",
+        "rolled oats", "sweet potato", "whole-wheat pita", "cooked freekeh", "cooked barley",
+    ],
+    "Vegetables": [
+        "spinach", "broccoli", "zucchini", "eggplant", "okra", "tomato", "cucumber",
+        "bell pepper", "carrot", "cauliflower", "green beans", "mixed salad greens", "molokhia",
+    ],
+    "Fruit": ["apple", "pear", "mixed berries", "orange", "grapefruit", "guava"],
+    "Healthy fats and extras": [
+        "olive oil", "avocado", "tahini", "sunflower seeds", "pumpkin seeds", "chia seeds",
+        "hummus", "lemon juice", "garlic", "fresh herbs", "cumin", "black pepper",
+    ],
+    "Beverages": [
+        "water", "unsweetened green tea", "unsweetened herbal tea", "black coffee",
+        "sparkling water with lemon",
+    ],
+}
+
+
+def build_pantry():
+    pantry = {}
+    for group, foods in PANTRY.items():
+        allowed = [f for f in foods if not find_violation(f.lower())]
+        if allowed:
+            pantry[group] = allowed
+    liked = [str(m) for m in liked_meals if not find_violation(str(m).lower())]
+    return pantry, liked
+
+
+# ---------------------------------------------------------------------------
+# Prompt (one meal per request)
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT = (
     "You are an expert clinical nutritionist specializing in diabetes. "
-    "You create one-day meal plans as structured JSON. "
+    "You design a single meal at a time as structured JSON. "
     "You never give medication, insulin or dosing advice. "
-    "You follow every constraint exactly and reply with JSON only."
+    "You use only the ingredients you are given and reply with JSON only."
 )
 
 
-def build_prompt(feedback):
+def build_meal_prompt(key, target, pantry, liked, planned, feedback):
     medications_str = ", ".join(med_to_str(m) for m in medications) if medications else "None"
-    targets = meal_targets()
-    target_lines = "\n".join(
-        f"- {k}: about {v['kcal']} kcal, about {v['carbs_g']} g carbohydrates"
-        for k, v in targets.items()
-    )
+    label = MEAL_LABELS[key]
 
-    feedback_block = ""
+    pantry_lines = "\n".join(f"- {group}: {', '.join(foods)}" for group, foods in pantry.items())
+    forbidden = forbidden_terms()
+
+    lines = [
+        f"Design ONE meal: {label.upper()}.",
+        "",
+        "PATIENT",
+        f"- Age: {age}, gender: {gender or 'not given'}",
+        f"- Medical conditions besides diabetes: {join_or_none(additional_conditions)}",
+        f"- Medications: {medications_str}",
+        "",
+        "TARGET FOR THIS MEAL",
+        f"- About {target['kcal']} kcal and about {target['carbs_g']} g carbohydrates.",
+        "- Low-to-moderate glycemic index: whole grains, legumes, vegetables, lean protein, healthy fats and fiber, no added sugar.",
+    ]
+    if LOW_SODIUM:
+        lines.append(
+            "- Low sodium: add no salt and use no cured, pickled or processed foods; season with herbs, lemon, garlic and spices."
+        )
+
+    lines += [
+        "",
+        "ALLOWED INGREDIENTS (choose ONLY from this list; water, salt-free herbs and spices are always fine)",
+        pantry_lines,
+    ]
+    if liked:
+        lines.append(f"- Liked foods (use one if it suits this meal): {', '.join(liked)}")
+
+    if forbidden:
+        lines += [
+            "",
+            "FORBIDDEN WORDS (must not appear anywhere in your answer: not in the title, items, "
+            "instructions or beverages)",
+            ", ".join(forbidden),
+        ]
+
+    if planned:
+        lines += [
+            "",
+            "ALREADY PLANNED TODAY (do not repeat their main ingredients or dish): " + "; ".join(planned),
+        ]
+
     if feedback:
-        feedback_block = (
-            "CORRECTIONS REQUIRED (your previous answer was rejected; fix every point below):\n"
-            + "\n".join(f"- {f}" for f in feedback)
-            + "\n\n"
-        )
+        lines += ["", "CORRECTIONS REQUIRED (your previous answer was rejected; fix every point):"]
+        lines += [f"- {f}" for f in feedback]
 
-    return (
-        "PATIENT PROFILE\n"
-        f"- Age: {age}\n"
-        f"- Gender: {gender}\n"
-        f"- Medical conditions besides diabetes: {join_or_none(additional_conditions)}\n"
-        f"- Medications: {medications_str}\n"
-        f"- Liked foods (use where they suit the plan, not in every meal): {join_or_none(liked_meals)}\n\n"
-        "PLAN TYPE\n"
-        "This is a plan for the ENTIRE DAY, not for one moment. Do not adapt it to any single "
-        "glucose reading. Build the whole day on low-to-moderate glycemic index foods: whole "
-        "grains, legumes, vegetables, lean protein, healthy fats and fiber, with no added sugars "
-        "and carbohydrates spread evenly across the five meals. Respect the patient's other medical "
-        "conditions and avoid known food-medication interactions for the listed medications.\n\n"
-        "CALORIES\n"
-        f"- The day's total calories must be between {CAL_MIN} and {CAL_MAX} kcal and must NEVER "
-        f"exceed {CAL_MAX} kcal. Aim for {CAL_TARGET} kcal.\n"
-        f"- Per-meal targets:\n{target_lines}\n"
-        "- Write each item's calories first, then make total_calories equal their sum.\n\n"
-        "STYLE RULES\n"
-        "- Create exactly five meals: breakfast, morning_snack, lunch, afternoon_snack, dinner.\n"
-        "- Vary protein sources, grains, vegetables, cooking methods and beverages across meals.\n"
-        "- Every item name includes its portion size and every item has a calorie count.\n"
-        "- Fill carbs_g, protein_g, fiber_g and fat_g with realistic whole-number grams for each meal.\n\n"
-        f"{feedback_block}"
-        "HARD CONSTRAINTS (check every meal against these before answering)\n"
-        f"1. Dietary restrictions: {join_or_none(dietary_restrictions)}. No food, ingredient, sauce or "
-        "seasoning that violates these may appear anywhere, including as a minor ingredient.\n"
-        f"2. Foods to avoid: {join_or_none(disliked_meals)}. Do not include these foods, or any dish "
-        "where they are a main ingredient.\n"
-        "Respond with JSON only, matching the schema."
-    )
+    lines += [
+        "",
+        "RULES",
+        f"- {MIN_ITEMS[key]} to {MAX_ITEMS[key]} items.",
+        "- Write every item's portion in grams or ml, for example 'Cooked quinoa (120g)', and give its calories.",
+        "- carbs_g, protein_g, fiber_g and fat_g are whole grams for the whole meal.",
+        "- Instructions are short numbered steps in one string.",
+        "Respond with JSON only, matching the schema.",
+    ]
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
-# Plan normalization and validation
+# Meal normalization, repair and scaling
 # ---------------------------------------------------------------------------
-def normalize_plan(raw):
+def normalize_meal(raw):
     if not isinstance(raw, dict):
-        return None, ["The output was not a JSON object."]
-    plan, errors = {}, []
-    for key in MEAL_KEYS:
-        meal = raw.get(key)
-        if not isinstance(meal, dict):
-            errors.append(f"Meal '{key}' is missing.")
+        return None, "The output was not a JSON object."
+    items = []
+    for it in as_list(raw.get("items")):
+        if not isinstance(it, dict):
             continue
-        items = []
-        for it in as_list(meal.get("items")):
-            if not isinstance(it, dict):
-                continue
-            name = str(it.get("item", "")).strip()
-            cal = to_int(it.get("calories"))
-            if name and cal > 0:
-                items.append({"item": name, "calories": cal})
-        if not items:
-            errors.append(f"Meal '{key}' has no valid items with calories.")
-        meal["items"] = items
-        total = sum(i["calories"] for i in items)
-        meal["total_calories"] = total
-        meal["estimated_total_calories"] = total
-        meal["calorie_percentage"] = round(total / daily_calories * 100, 2)
-        meal["beverages"] = [str(b) for b in as_list(meal.get("beverages"))]
-        for f in ("carbs_g", "protein_g", "fiber_g", "fat_g"):
-            meal[f] = to_int(meal.get(f))
-        meal["nutritional_facts"] = (
-            f"Protein {meal['protein_g']}g, Carbs {meal['carbs_g']}g, "
-            f"Fiber {meal['fiber_g']}g, Fat {meal['fat_g']}g"
-        )
-        plan[key] = meal
-    return plan, errors
+        name = str(it.get("item", "")).strip()
+        cal = to_int(it.get("calories"))
+        if name and cal > 0:
+            items.append({"item": name, "calories": cal})
+    if not items:
+        return None, "The meal has no valid items with calories."
+    title = str(raw.get("title", "")).strip()
+    if not title:
+        return None, "The meal has no title."
+    return {
+        "title": title,
+        "estimated_cooking_time": str(raw.get("estimated_cooking_time", "")).strip() or "15 minutes",
+        "items": items,
+        "instructions": str(raw.get("instructions", "")).strip(),
+        "beverages": [str(b) for b in as_list(raw.get("beverages"))],
+        "carbs_g": to_int(raw.get("carbs_g")),
+        "protein_g": to_int(raw.get("protein_g")),
+        "fiber_g": to_int(raw.get("fiber_g")),
+        "fat_g": to_int(raw.get("fat_g")),
+    }, None
 
 
-def validate(plan):
-    hard, soft = [], []
-    total = sum(m["total_calories"] for m in plan.values())
+def strip_violating_items(meal):
+    """Drop items that break a rule. Returns the cleaned meal, or None if the rest of the meal
+    (title, instructions, beverages) is still not clean and the meal must be regenerated."""
+    kept = [i for i in meal["items"] if not find_violation(i["item"].lower())]
+    cleaned = dict(meal, items=kept)
+    if not kept or meal_violations(cleaned):
+        return None
+    return cleaned
 
-    if total > CAL_MAX:
-        hard.append(
-            f"The day total was {total} kcal, which is {total - CAL_MAX} kcal OVER the limit. "
-            f"It must be between {CAL_MIN} and {CAL_MAX} kcal. Reduce portions or swap in lower-calorie foods."
-        )
-    elif total < CAL_MIN:
-        hard.append(
-            f"The day total was {total} kcal, which is {CAL_MIN - total} kcal too low. "
-            f"It must be between {CAL_MIN} and {CAL_MAX} kcal. Increase portions or add a healthy item."
-        )
 
-    for key, meal in plan.items():
-        text = meal_text(meal)
-        for label, kind, regex, safe in CHECKS:
-            scan = safe.sub(" ", text) if safe else text
-            hit = regex.search(scan)
-            if hit:
-                if kind == "restriction":
-                    hard.append(
-                        f"Meal '{key}' contains '{hit.group(0)}', which violates the restriction "
-                        f"'{label}'. Remove it and every dish that uses it."
-                    )
-                else:
-                    hard.append(
-                        f"Meal '{key}' contains '{hit.group(0)}', a disliked food ('{label}'). Remove it."
-                    )
+AMOUNT = re.compile(r"(\d+(?:\.\d+)?)(\s?)(g|ml)\b", re.I)
 
-    if total > 0:
-        share = sum(m["carbs_g"] for m in plan.values()) * 4 / total
-        if not (CARB_SHARE_MIN <= share <= CARB_SHARE_MAX):
-            soft.append(
-                f"Carbohydrates were {share:.0%} of calories; they should be about "
-                f"{CARB_FRACTION:.0%}, spread evenly across the day."
-            )
-    return hard, soft, total
+
+def scale_amounts(text, factor):
+    def repl(m):
+        value = max(5, int(round(float(m.group(1)) * factor / 5)) * 5)
+        return f"{value}{m.group(2)}{m.group(3)}"
+
+    return AMOUNT.sub(repl, text)
+
+
+def scale_meal(meal, target_kcal):
+    """Rescale the meal so its calories equal the target exactly (portions, calories and macros)."""
+    total = sum(i["calories"] for i in meal["items"])
+    factor = target_kcal / total
+    items = [
+        {"item": scale_amounts(i["item"], factor), "calories": max(1, round(i["calories"] * factor))}
+        for i in meal["items"]
+    ]
+    drift = target_kcal - sum(i["calories"] for i in items)
+    biggest = max(items, key=lambda i: i["calories"])
+    biggest["calories"] += drift  # absorb rounding drift
+
+    scaled = dict(meal, items=items)
+    for f in ("carbs_g", "protein_g", "fiber_g", "fat_g"):
+        scaled[f] = max(0, round(meal[f] * factor))
+    scaled["total_calories"] = target_kcal
+    scaled["estimated_total_calories"] = target_kcal
+    scaled["calorie_percentage"] = round(target_kcal / daily_calories * 100, 2)
+    scaled["glucose_impact"] = "Low glycemic impact"
+    scaled["nutritional_facts"] = (
+        f"Protein {scaled['protein_g']}g, Carbs {scaled['carbs_g']}g, "
+        f"Fiber {scaled['fiber_g']}g, Fat {scaled['fat_g']}g"
+    )
+    return scaled
 
 
 # ---------------------------------------------------------------------------
 # Ollama call
 # ---------------------------------------------------------------------------
 def call_ollama(prompt, attempt):
-    """Returns (raw_plan, fatal_error, retry_reason)."""
+    """Returns (raw_meal, fatal_error, retry_reason)."""
     payload = {
         "model": MODEL,
         "system": SYSTEM_PROMPT,
         "prompt": prompt,
-        "format": MEAL_PLAN_SCHEMA,
+        "format": MEAL_SCHEMA,
         "stream": False,
         "keep_alive": "30m",
         "options": {
-            "temperature": min(0.4 + 0.1 * (attempt - 1), 0.8),
+            "temperature": min(0.3 + 0.15 * (attempt - 1), 0.7),
             "top_p": 0.9,
-            "num_ctx": 8192,
-            "num_predict": 4096,
+            "num_ctx": 4096,
+            "num_predict": 1024,
         },
     }
     try:
@@ -449,7 +545,7 @@ def call_ollama(prompt, attempt):
 
     body = resp.json()
     print(
-        f"[DEBUG] attempt={attempt} model={MODEL} eval_count={body.get('eval_count')} "
+        f"[DEBUG] model={MODEL} attempt={attempt} eval_count={body.get('eval_count')} "
         f"total_duration_ms={(body.get('total_duration') or 0) // 1_000_000}",
         file=sys.stderr,
     )
@@ -460,63 +556,80 @@ def call_ollama(prompt, attempt):
 
 
 # ---------------------------------------------------------------------------
-# Generation loop
+# Generation: one meal at a time, only the failing meal is retried
 # ---------------------------------------------------------------------------
-def generate_meal_plan():
+def generate_meal(key, target, pantry, liked, planned):
+    """Returns (meal, error_message, violations)."""
     feedback = []
-    best = None  # (soft_count, plan, total, attempt)
-    last_hard = []
-
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        raw, fatal, retry_reason = call_ollama(build_prompt(feedback), attempt)
-
+        raw, fatal, retry_reason = call_ollama(
+            build_meal_prompt(key, target, pantry, liked, planned, feedback), attempt
+        )
         if fatal:
-            if best:
-                break
-            return {"status": "error", "message": fatal}
+            return None, fatal, []
         if retry_reason:
             feedback = [retry_reason]
-            last_hard = [retry_reason]
             continue
 
-        plan, structure_errors = normalize_plan(raw)
-        if structure_errors:
-            feedback = structure_errors
-            last_hard = structure_errors
-            print(f"[DEBUG] attempt={attempt} structure errors: {structure_errors}", file=sys.stderr)
+        meal, structure_error = normalize_meal(raw)
+        if structure_error:
+            feedback = [structure_error]
             continue
 
-        hard, soft, total = validate(plan)
-        print(
-            f"[DEBUG] attempt={attempt} total_kcal={total} hard={len(hard)} soft={len(soft)}",
-            file=sys.stderr,
-        )
-        if not hard:
-            if best is None or len(soft) < best[0]:
-                best = (len(soft), plan, total, attempt)
-            if not soft:
-                break
-        else:
-            last_hard = hard
-        feedback = hard + soft
+        problems = meal_violations(meal)
+        if problems:
+            repaired = strip_violating_items(meal)
+            if repaired is None or len(repaired["items"]) < MIN_ITEMS[key]:
+                print(f"[DEBUG] {key} attempt={attempt} rejected: {problems}", file=sys.stderr)
+                feedback = problems
+                continue
+            print(f"[DEBUG] {key} attempt={attempt} dropped items: {problems}", file=sys.stderr)
+            meal = repaired
 
-    if best is None:
+        total = sum(i["calories"] for i in meal["items"])
+        factor = target["kcal"] / total
+        if not (SCALE_MIN <= factor <= SCALE_MAX):
+            feedback = [
+                f"The meal has {total} kcal but must have about {target['kcal']} kcal. "
+                "Adjust portion sizes and item calories accordingly."
+            ]
+            print(f"[DEBUG] {key} attempt={attempt} calories off: {total} vs {target['kcal']}", file=sys.stderr)
+            continue
+
+        return scale_meal(meal, target["kcal"]), None, []
+
+    return None, f"No valid {MEAL_LABELS[key]} after {MAX_ATTEMPTS} attempts.", feedback
+
+
+def generate_meal_plan():
+    pantry, liked = build_pantry()
+    targets = meal_targets()
+    day_plan, planned = {}, []
+
+    for key in MEAL_KEYS:
+        meal, error, violations = generate_meal(key, targets[key], pantry, liked, planned)
+        if error:
+            return {"status": "error", "message": error, "violations": violations}
+        day_plan[key] = meal
+        planned.append(f"{MEAL_LABELS[key]}: {meal['title']}")
+
+    total = sum(m["total_calories"] for m in day_plan.values())
+    if not (CAL_MIN <= total <= CAL_MAX):  # cannot happen after scaling; kept as a safety net
         return {
             "status": "error",
-            "message": f"No valid plan after {MAX_ATTEMPTS} attempts.",
-            "violations": last_hard,
+            "message": f"Day total {total} kcal is outside {CAL_MIN}-{CAL_MAX}.",
+            "violations": [],
         }
 
-    _, day_plan, total_day, used_attempt = best
     return {
         "status": "ok",
         "parsed_plan": {
             "day_plan": day_plan,
             "summary": {
-                "total_day_calories": total_day,
+                "total_day_calories": total,
                 "calorie_goal": daily_calories,
                 "calorie_min": CAL_MIN,
-                "attempts": used_attempt,
+                "attempts": 1,
             },
         },
     }

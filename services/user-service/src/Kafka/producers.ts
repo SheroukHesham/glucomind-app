@@ -32,7 +32,6 @@ async function send(topic: Topic, key: string, value: unknown): Promise<void> {
     topic,
     messages: [{ key, value: value === null ? null : JSON.stringify(value) }],
   });
-  console.log("sent");
 }
 
 export async function publishRegistration<S extends RegistrationStatus>(

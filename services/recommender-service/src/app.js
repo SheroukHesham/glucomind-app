@@ -15,6 +15,7 @@ const {
   stopUserSettingsSync,
 } = require("./kafka/userSettingsConsumer");
 const { startRegistrationConsumer } = require("./kafka/consumers");
+const { startFirstPlanWorker } = require("./meal/firstPlanQueue");
 
 const app = express();
 app.use(express.json());
@@ -181,6 +182,8 @@ async function main() {
     console.error("registration consumer failed to start:", err);
     process.exit(1);
   });
+
+  startFirstPlanWorker();
 
   let shuttingDown = false;
   const shutdown = async () => {

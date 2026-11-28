@@ -1,6 +1,6 @@
 const { Kafka } = require("kafkajs");
 const { updateUserProfile, deleteUserById } = require("../models/userProfile");
-const { generateMealPlan } = require("../meal/generator");
+const { enqueueFirstMealPlan } = require("../meal/firstPlanQueue");
 
 const TOPIC = "registration";
 
@@ -64,10 +64,10 @@ async function onSagaFailure({ userId }) {
 
 async function onSagaComplete({ userId }) {
   console.log(
-    "[registration] saga-complete: generating first meal plan for",
+    "[registration] saga-complete: queueing first meal plan for",
     userId,
   );
-  await generateMealPlan(userId);
+  await enqueueFirstMealPlan(userId);
 }
 
 async function startRegistrationConsumer() {

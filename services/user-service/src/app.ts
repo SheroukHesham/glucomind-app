@@ -105,6 +105,7 @@ startRegistrationConsumer().catch((err) => {
   console.error("registration consumer failed to start:", err);
   process.exit(1);
 });
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`User Management Service on port ${PORT}`);
 });

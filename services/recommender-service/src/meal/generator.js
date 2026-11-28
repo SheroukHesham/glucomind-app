@@ -67,11 +67,11 @@ function buildInputData(user, cgm) {
     age: user.age || 30,
     gender: user.gender,
     medications: user.medications?.map((m) => m.name) || [],
-    liked_meals: user.likedRecipes || [],
-    disliked_meals: user.dislikedRecipes || [],
+    liked_meals: user.likedMeals || [],
+    disliked_meals: user.dislikedMeals || [],
+    additional_conditions: user.medicalConditions || [],
     dietary_restrictions: user.dietaryRestrictions || [],
     daily_calories: user.dailyCalories || 2000,
-    additional_conditions: user.additionalConditions || [],
   };
 }
 
@@ -104,8 +104,17 @@ function runOllamaScript(inputData) {
     });
     python.on("close", () => {
       clearTimeout(timer);
+      if (errors)
+        console.error("[ollama-script] stderr:", errors.slice(0, 2000));
       try {
-        resolve(JSON.parse(output));
+        const result = JSON.parse(output);
+        if (result.status !== "ok") {
+          console.error(
+            "[ollama-script] result:",
+            JSON.stringify(result).slice(0, 2000),
+          );
+        }
+        resolve(result);
       } catch {
         reject(
           new Error(
