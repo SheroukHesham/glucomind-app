@@ -13,10 +13,8 @@ export function createAuthRouter(userService: UserService): Router {
   const router = Router();
 
   router.post("/register", async (req, res): Promise<void> => {
-    const { email, password, name } = (req.body ?? {}) as Record<
-      string,
-      unknown
-    >;
+    const { auth } = (req.body ?? {}) as Record<string, unknown>;
+    const { email, password, name } = auth as Record<string, unknown>;
     if (
       !isNonEmptyString(email) ||
       !isNonEmptyString(password) ||

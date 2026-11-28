@@ -19,10 +19,14 @@ export interface IFollowerInvitation extends Document {
   invitationTokenHash?: string;
   expiresAt?: Date;
 
+  // NEW: invitation email bookkeeping, so a retry never sends twice and a bad address stops retrying
+  inviteEmailSentAt?: Date | null;
+  inviteEmailAttempts: number;
+
   acceptedAt?: Date;
   declinedAt?: Date;
 
-  registrationSagaId: string;
+  registrationSagaId: string; // the inviter's user id (the saga is identified by its user)
 
   createdAt: Date;
   updatedAt: Date;
@@ -82,6 +86,16 @@ const followerInvitationSchema = new Schema<IFollowerInvitation>(
       default: null,
     },
 
+    // NEW
+    inviteEmailSentAt: {
+      type: Date,
+      default: null,
+    },
+    inviteEmailAttempts: {
+      type: Number,
+      default: 0,
+    },
+
     acceptedAt: {
       type: Date,
       default: null,
@@ -108,6 +122,12 @@ followerInvitationSchema.index({
   inviteeEmail: 1,
   status: 1,
 });
+
+// NEW: one invitation per (registration, email). A replayed Kafka event can never create a second one.
+followerInvitationSchema.index(
+  { registrationSagaId: 1, inviteeEmail: 1 },
+  { unique: true },
+);
 
 // Prevent duplicate outstanding invitations from the same user
 // to the same email.

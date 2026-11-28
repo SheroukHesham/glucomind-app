@@ -34,8 +34,10 @@ const producer = kafka.producer();
 async function onRecommendationSuccess({ userId }: { userId: string }) {
   try {
     console.log("[registration] recommendation-success received:", userId);
-    await activateUser(userId); // pending -> active
-    await publishRegistration("saga-complete", userId, {});
+    const { email, name } = await activateUser(userId); // pending -> active
+    await publishRegistration("saga-complete", userId, {
+      user: { email, name },
+    });
   } catch (err) {
     console.error("[registration] activating user failed:", err);
     await publishRegistration("saga-failure", userId, {

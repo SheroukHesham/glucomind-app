@@ -18,7 +18,7 @@ async function publish(status, userId, data = {}) {
     topic: TOPIC,
     messages: [
       {
-        key: userId, // same key as user-service: all events of one registration stay ordered
+        key: userId,
         value: JSON.stringify({
           status,
           userId,

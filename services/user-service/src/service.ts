@@ -19,7 +19,11 @@ import {
   isDevicePlatform,
 } from "./Kafka/contracts/device-tokens";
 import { isValidTimezone } from "./Kafka/contracts/user-settings";
-import { DietSlice } from "./Kafka/contracts/registration";
+import {
+  DietSlice,
+  EmergencySlice,
+  RegistrationInput,
+} from "./Kafka/contracts/registration";
 
 export interface LoginResult {
   user: { id: string; name: string; email: string };
@@ -29,40 +33,24 @@ export interface LoginResult {
 export class UserService {
   constructor() {}
 
-  async registerUser(registrationData: IAuthData & DietSlice) {
-    const {
-      age,
-      dailyCalories,
-      dietaryRestrictions,
-      dislikedMeals,
-      email,
-      gender,
-      likedMeals,
-      medicalConditions,
-      name,
-      password,
-    } = registrationData;
+  async registerUser(registrationData: RegistrationInput) {
+    const { auth, diet, followers } = registrationData;
 
     const userData: IAuthData = {
-      age,
-      email,
-      gender,
-      name,
-      password,
+      ...auth,
       status: "PENDING",
     };
     const user = await saveUser(userData);
     if (user) {
-      const dietInfo: DietSlice = {
-        age,
-        dailyCalories,
-        dietaryRestrictions,
-        dislikedMeals,
-        gender,
-        likedMeals,
-        medicalConditions,
-      };
-      publishRegistration("user-success", user._id, { payload: dietInfo });
+      console.log(followers);
+      publishRegistration("user-success", user._id, {
+        payload: {
+          ...diet,
+          age: Number(auth.age),
+          gender: auth.gender,
+          followers,
+        },
+      });
     }
   }
 

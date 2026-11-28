@@ -165,11 +165,18 @@ services:
       redis:
         condition: service_healthy
 
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025" # web inbox: http://localhost:8025
+
   emergency-service:
     build:
       context: ./services/emergency-service
       target: dev
     container_name: emergency-service
+    secrets:
+      - firebase-key
     ports:
       - "3003:3003"
     env_file:
@@ -178,6 +185,12 @@ services:
       - MONGO_URI=mongodb://mongodb:27017/emergencydb
       - KAFKA_BROKER=kafka:9092
       - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase-key
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_SECURE=${SMTP_SECURE}
+      - MAIL_FROM=${MAIL_FROM}
+      - INVITE_LINK_BASE=${INVITE_LINK_BASE}
+      - APP_NAME=${APP_NAME}
     volumes:
       - ./libs/kafka-utils/wait-for-kafka.sh:/wait-for-kafka.sh:ro
       - ./secrets/firebase-key.json:/run/secrets/firebase-key:ro

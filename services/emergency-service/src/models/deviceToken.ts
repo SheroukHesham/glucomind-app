@@ -6,7 +6,7 @@ import { DEVICE_PLATFORMS } from "../kafka/contracts/device-tokens";
  * "device-tokens" Kafka topic. Alerts never need another service to be up.
  */
 const deviceTokenSchema = new Schema({
-  token: { type: String, required: true, unique: true }, // a token belongs to exactly one user
+  token: { type: String, required: true, unique: true },
   userId: { type: String, required: true, index: true },
   platform: { type: String, enum: DEVICE_PLATFORMS },
   deviceId: String,
