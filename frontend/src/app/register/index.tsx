@@ -1,3 +1,4 @@
+import { registerAndSignIn } from "@/api/auth";
 import ProgressBar from "@/components/ProgressBar";
 import RegisterAccountInfo from "@/components/RegisterAccountInfo";
 import RegisterEmergencyContacts from "@/components/RegisterEmergencyContacts";
@@ -6,6 +7,7 @@ import RegisterPreferences from "@/components/RegisterPreferences";
 import { Button } from "@/components/ui/button";
 import { defaultUser, STEP_FIELDS } from "@/data";
 import { IEmergency } from "@/interfaces";
+import { userRegistration } from "@/lib/queries/auth";
 import { RegisterFormValues, registerSchema } from "@/validations";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMemo, useRef, useState } from "react";
@@ -17,7 +19,7 @@ export default function Index() {
   const TOTAL_STEPS = 5;
   const [step, setStep] = useState(1);
   const [emergencyContacts, setEmergencyContacts] = useState<IEmergency[]>([]);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
 
   const existingEmails = useMemo(
     () => emergencyContacts.map((c) => c.email.trim().toLowerCase()),
@@ -101,8 +103,46 @@ export default function Index() {
     );
   };
 
-  const onFinalSubmit = (data: RegisterFormValues) => {
-    console.log(data);
+  const registerAndSignin = userRegistration();
+  if (registerAndSignin.isPending) {
+    return (
+      <View>
+        <Text>Signing Up</Text>
+      </View>
+    );
+  }
+  const onFinalSubmit = async (data: RegisterFormValues) => {
+    const {
+      age,
+      dailyCalories,
+      dislikedMeals,
+      email,
+      gender,
+      likedMeals,
+      name,
+      password,
+      dietaryRestrictions,
+      emergencyContacts,
+      medicalConditions,
+    } = data;
+    const payload = {
+      auth: {
+        email,
+        password,
+        age: age.toString(),
+        name,
+        gender,
+      },
+      followers: emergencyContacts,
+      diet: {
+        dietaryRestrictions,
+        dailyCalories,
+        likedMeals,
+        dislikedMeals,
+        medicalConditions,
+      },
+    };
+    await registerAndSignin.mutateAsync({ payload });
   };
 
   const renderStepContent = () => {

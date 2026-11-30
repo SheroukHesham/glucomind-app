@@ -13,7 +13,7 @@ import {
   saveUser,
   updateUser,
   verifyUserCredentials,
-} from "./db";
+} from "./models/db";
 import {
   DeviceTokenValue,
   isDevicePlatform,
@@ -24,6 +24,7 @@ import {
   EmergencySlice,
   RegistrationInput,
 } from "./Kafka/contracts/registration";
+import { RegistrationAttempt } from "./models/registrationAttempt";
 
 export interface LoginResult {
   user: { id: string; name: string; email: string };
@@ -35,23 +36,22 @@ export class UserService {
 
   async registerUser(registrationData: RegistrationInput) {
     const { auth, diet, followers } = registrationData;
+    const user = await saveUser({ ...auth, status: "PENDING" });
+    if (!user) throw new Error("User was not saved");
 
-    const userData: IAuthData = {
-      ...auth,
-      status: "PENDING",
-    };
-    const user = await saveUser(userData);
-    if (user) {
-      console.log(followers);
-      publishRegistration("user-success", user._id, {
-        payload: {
-          ...diet,
-          age: Number(auth.age),
-          gender: auth.gender,
-          followers,
-        },
-      });
-    }
+    const attempt = await RegistrationAttempt.create({
+      userId: String(user._id),
+    });
+
+    await publishRegistration("user-success", user._id, {
+      payload: {
+        ...diet,
+        age: Number(auth.age),
+        gender: auth.gender,
+        followers,
+      },
+    });
+    return { registrationId: attempt._id };
   }
 
   async login(credentials: {

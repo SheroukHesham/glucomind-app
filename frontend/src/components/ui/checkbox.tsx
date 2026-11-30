@@ -1,8 +1,8 @@
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import * as CheckboxPrimitive from "@rn-primitives/checkbox";
-import { Check } from "lucide-react-native";
-import { Platform } from "react-native";
+import { Check, Dot } from "lucide-react-native";
+import { Platform, View } from "react-native";
 
 const DEFAULT_HIT_SLOP = 24;
 
@@ -20,7 +20,7 @@ function Checkbox({
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        "border-input dark:bg-input size-4  shrink-0 rounded-[4px] border shadow-sm shadow-black",
+        "border-input dark:bg-input size-4  shrink-0 rounded-full border shadow-sm shadow-black",
         Platform.select({
           web: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive peer cursor-default outline-none transition-shadow focus-visible:ring-[3px] disabled:cursor-not-allowed",
           native: "overflow-hidden",
@@ -34,16 +34,11 @@ function Checkbox({
     >
       <CheckboxPrimitive.Indicator
         className={cn(
-          "bg-primary h-full w-full items-center justify-center ",
+          "bg-transparent h-full w-full items-center justify-center rounded-full ",
           indicatorClassName,
         )}
       >
-        <Icon
-          as={Check}
-          size={24}
-          strokeWidth={Platform.OS === "web" ? 2.5 : 3.5}
-          className={cn("text-primary-foreground", iconClassName)}
-        />
+        <View className="min-w-2 min-h-2 rounded-lg bg-primary" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

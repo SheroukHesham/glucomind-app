@@ -27,7 +27,7 @@ export const defaultUser: IUser = {
 };
 
 export const STEP_FIELDS: Record<number, (keyof RegisterFormValues)[]> = {
-  1: ["username", "email", "password"],
+  1: ["name", "email", "password"],
   2: [
     "age",
     "gender",
@@ -42,10 +42,10 @@ export const STEP_FIELDS: Record<number, (keyof RegisterFormValues)[]> = {
 
 export const REGISTER_INFO: IRegisterInfo[] = [
   {
-    id: "username",
-    placeholder: "Enter your username",
-    name: "username",
-    label: "Username",
+    id: "name",
+    placeholder: "Enter your name",
+    name: "name",
+    label: "Name",
   },
   {
     id: "email",

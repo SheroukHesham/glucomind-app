@@ -6,7 +6,7 @@ import { KeyboardTypeOptions } from "react-native";
 export interface IEmergency {
   name: string;
   email: string;
-  fcmTokens?: string[];
+  // fcmTokens?: string[];
 }
 
 export interface IMedications {
@@ -32,19 +32,22 @@ export interface IUser {
   medications: IMedications[];
 }
 
-export interface IRegistrationForm {
-  username: string;
-  email: string;
-  password: string;
-  age: string;
-  gender: "Male" | "Female";
-  dailyCalories: number;
-  dietaryRestrictions: string[];
-  medicalConditions: string[];
-  likedMeals: string[];
-  dislikedMeals: string[];
-  emergencyContacts: IEmergency[];
-  medications: IMedications[];
+export interface IRegistrationData {
+  auth: {
+    name: string;
+    email: string;
+    password: string;
+    age: string;
+    gender: "Male" | "Female";
+  };
+  followers: IEmergency[];
+  diet: {
+    dailyCalories: number;
+    dietaryRestrictions?: string[];
+    medicalConditions?: string[];
+    likedMeals: string[];
+    dislikedMeals: string[];
+  };
 }
 
 export interface IRegisterStepProps {
@@ -61,7 +64,7 @@ export interface IRegisterGeneral {
 }
 
 export interface IRegisterInfo extends IRegisterGeneral {
-  name: "username" | "email" | "password";
+  name: "name" | "email" | "password";
 }
 
 export interface IRegisterMedicalData extends IRegisterGeneral {

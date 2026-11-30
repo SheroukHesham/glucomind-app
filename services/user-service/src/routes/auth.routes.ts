@@ -2,6 +2,7 @@ import { Router } from "express";
 import { UserService } from "../service";
 import { requireAuth } from "../middleware/requireAuth";
 import { AppError } from "../errors";
+import { RegistrationAttempt } from "../models/registrationAttempt";
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
@@ -12,29 +13,55 @@ const optionalString = (value: unknown): string | undefined =>
 export function createAuthRouter(userService: UserService): Router {
   const router = Router();
 
-  router.post("/register", async (req, res): Promise<void> => {
-    const { auth } = (req.body ?? {}) as Record<string, unknown>;
-    const { email, password, name } = auth as Record<string, unknown>;
-    if (
-      !isNonEmptyString(email) ||
-      !isNonEmptyString(password) ||
-      !isNonEmptyString(name)
-    ) {
-      res.status(400).json({ error: "Name, Email and password are required." });
-      return;
-    }
-
-    try {
-      res.status(200).json(await userService.registerUser(req.body));
-    } catch (error) {
-      if (error instanceof AppError && error.code === "INVALID_CREDENTIALS") {
-        res.status(401).json({ error: error.message });
+  router.post(
+    "/register",
+    async (
+      req,
+      res,
+    ): Promise<{
+      registrationId: string;
+    }> => {
+      const { auth } = (req.body ?? {}) as Record<string, unknown>;
+      const { email, password, name } = auth as Record<string, unknown>;
+      if (
+        !isNonEmptyString(email) ||
+        !isNonEmptyString(password) ||
+        !isNonEmptyString(name)
+      ) {
+        res
+          .status(400)
+          .json({ error: "Name, Email and password are required." });
         return;
       }
-      console.error("Registration failed:", error);
-      res.status(500).json({ error: "Registration failed" });
-    }
-  });
+
+      try {
+        res.status(202).json(await userService.registerUser(req.body));
+      } catch (error) {
+        if (error instanceof AppError && error.code === "INVALID_CREDENTIALS") {
+          res.status(401).json({ error: error.message });
+          return;
+        }
+        console.error("Registration failed:", error);
+        res.status(500).json({ error: "Registration failed" });
+      }
+    },
+  );
+
+  //   public, no auth: the user has no account yet
+  //   polled by frontend for registration result
+  router.get(
+    "/register/:registrationId/status",
+    async (req, res): Promise<void> => {
+      const attempt = await RegistrationAttempt.findById(
+        req.params.registrationId,
+      ).lean();
+      if (!attempt) {
+        res.status(404).json({ error: "Unknown registration" });
+        return;
+      }
+      res.json({ status: attempt.status, error: attempt.error });
+    },
+  );
 
   // POST /login  { email, password }  ->  { accessToken, user }
   router.post("/login", async (req, res): Promise<void> => {

@@ -1,7 +1,8 @@
 import { Kafka } from "kafkajs";
-import { activateUser, deleteUserById, updateUser } from "../db";
+import { activateUser, deleteUserById, updateUser } from "../models/db";
 import { publishRegistration } from "./producers";
 import { isRegistrationEvent } from "./contracts/registration";
+import { RegistrationAttempt } from "../models/registrationAttempt";
 
 const TOPIC = "registration";
 
@@ -13,23 +14,6 @@ const consumer = kafka.consumer({
   groupId: "user-service-registration",
 });
 const producer = kafka.producer();
-
-// async function publish(status, userId, data = {}) {
-//   await producer.send({
-//     topic: TOPIC,
-//     messages: [
-//       {
-//         key: userId, // same key as user-service: all events of one registration stay ordered
-//         value: JSON.stringify({
-//           status,
-//           userId,
-//           occurredAt: new Date().toISOString(),
-//           ...data,
-//         }),
-//       },
-//     ],
-//   });
-// }
 
 async function onRecommendationSuccess({ userId }: { userId: string }) {
   try {
@@ -91,6 +75,24 @@ export async function startRegistrationConsumer() {
           break;
         case "recommendation-success":
           await onRecommendationSuccess({ userId: event.userId });
+          break;
+        case "saga-complete":
+          await RegistrationAttempt.updateOne(
+            { userId: event.userId, status: "pending" },
+            { $set: { status: "complete" } },
+          );
+          break;
+        case "saga-failure":
+          await RegistrationAttempt.updateOne(
+            { userId: event.userId, status: "pending" },
+            {
+              $set: {
+                status: "failed",
+                error:
+                  "We couldn't finish setting up your account. Please try again.",
+              },
+            },
+          );
           break;
         default:
           break;

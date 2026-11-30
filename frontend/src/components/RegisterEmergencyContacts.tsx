@@ -1,9 +1,6 @@
 import { REGISTER_EMERGENCY_INFO } from "@/data";
 import { IEmergency } from "@/interfaces";
-import {
-  EmergencyContactFormValues,
-  emergencyContactSchema,
-} from "@/validations";
+import { emergencyContactSchema } from "@/validations";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Plus, X } from "lucide-react-native";
 import { Dispatch, SetStateAction, useMemo, useState } from "react";
@@ -22,6 +19,8 @@ import {
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Text } from "./ui/text";
+import { useColorScheme } from "nativewind";
+import { ColorScheme, THEME } from "@/lib/theme";
 
 interface IProps {
   emergencyContacts: IEmergency[];
@@ -33,6 +32,9 @@ const RegisterEmergencyContacts = ({
   setEmergencyContacts,
 }: IProps) => {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const { colorScheme } = useColorScheme();
+  const scheme: ColorScheme = colorScheme === "dark" ? "dark" : "light";
+  const colors = THEME[scheme];
 
   const existingEmails = useMemo(
     () => emergencyContacts.map((c) => c.email.trim().toLowerCase()),
@@ -45,13 +47,16 @@ const RegisterEmergencyContacts = ({
   );
 
   // Local form for the dialog only (separate from the registration form)
-  const { handleSubmit, control, reset } = useForm<EmergencyContactFormValues>({
+  const { handleSubmit, control, reset } = useForm<{
+    name: string;
+    email: string;
+  }>({
     resolver: yupResolver(schema),
     mode: "onChange",
     defaultValues: { name: "", email: "" },
   });
 
-  function onSaveContact(data: EmergencyContactFormValues) {
+  function onSaveContact(data: { name: string; email: string }) {
     setEmergencyContacts((prev) => [
       ...prev,
       {
@@ -132,7 +137,7 @@ const RegisterEmergencyContacts = ({
       >
         <DialogTrigger>
           <View className=" shadow shadow-primary/10 mt-5 flex flex-row gap-1.5 items-center justify-center border border-gray-300 rounded-md px-3 py-2">
-            <Plus size={18} />
+            <Plus size={18} color={colors.primaryForeground} />
             <Text>Invite a Follower</Text>
           </View>
         </DialogTrigger>
@@ -145,7 +150,10 @@ const RegisterEmergencyContacts = ({
             {renderEmergencyInformation}
           </DialogHeader>
           <DialogFooter>
-            <Button className="w-full" onPress={handleSubmit(onSaveContact)}>
+            <Button
+              className="w-full"
+              onPress={() => handleSubmit(onSaveContact)()}
+            >
               <Text className="text-white">Save</Text>
             </Button>
           </DialogFooter>

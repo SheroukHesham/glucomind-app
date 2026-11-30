@@ -9,7 +9,13 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { router } from "expo-router";
 import { useRef } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
-import { Platform, ScrollView, View } from "react-native";
+import {
+  Platform,
+  ScrollView,
+  TextInput,
+  TextInputInstance,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 
@@ -20,13 +26,12 @@ export default function Index() {
     defaultValues: { email: "", password: "" },
   });
 
-  const passwordRef = useRef(null);
+  const passwordRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
   const login = useLogin();
   const onSubmit = async (data: LoginFormValues) => {
     try {
       await login.mutateAsync({ email: data.email, password: data.password });
-      router.push("/(tabs)");
     } catch (err) {
       console.log(err);
       Toast.show({ type: "error", text1: "An error occurred logging in." });
@@ -59,6 +64,7 @@ export default function Index() {
                       id="email"
                       placeholder="Enter your email"
                       keyboardType="email-address"
+                      autoCapitalize="none"
                       onSubmitEditing={() => {
                         passwordRef.current?.focus();
                       }}

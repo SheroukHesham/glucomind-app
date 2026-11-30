@@ -6,7 +6,7 @@ const app = express();
 app.use(express.json());
 
 import mongoose from "mongoose";
-import { IAuthData, IUserData } from "./interfaces";
+import { IAuthData, IUserData } from "../interfaces";
 
 const mongoURI = process.env.MONGO_URI;
 

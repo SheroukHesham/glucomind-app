@@ -2,11 +2,21 @@
 import { auth } from "../firebase";
 import { API } from "../config/api";
 import { apiFetch } from "./client";
+import { IRegistrationData } from "@/interfaces";
 
 export interface LoginResult {
   accessToken: string;
   user: { id: string; name: string; email: string };
   firebaseToken: string;
+}
+
+interface RegisterResponse {
+  registrationId: string;
+}
+
+interface RegistrationStatusResponse {
+  status: "pending" | "complete" | "failed";
+  error?: string;
 }
 
 export type DevicePlatform = "android" | "ios" | "web";
@@ -16,6 +26,36 @@ export function login(email: string, password: string): Promise<LoginResult> {
     method: "POST",
     body: { email, password },
   });
+}
+
+export async function registerAndSignIn(
+  payload: IRegistrationData,
+  signal?: AbortSignal,
+) {
+  const { registrationId } = await apiFetch<RegisterResponse>(
+    `${API.user}/register`,
+    {
+      method: "POST",
+      body: payload,
+    },
+  );
+
+  const deadline = Date.now() + 5 * 60_000; // Ollama can be slow: be generous
+  let delay = 1500;
+  while (Date.now() < deadline) {
+    if (signal?.aborted) throw new Error("cancelled");
+    const { status, error } = await apiFetch<RegistrationStatusResponse>(
+      `${API.user}/register/${registrationId}/status`,
+    );
+    if (status === "failed") throw new Error(error ?? "Registration failed");
+    if (status === "complete") {
+      // same call the login screen makes: sets the Firebase session and registers the FCM token
+      return login(payload.auth.email, payload.auth.password);
+    }
+    await new Promise((r) => setTimeout(r, delay));
+    delay = Math.min(delay * 1.3, 5000);
+  }
+  throw new Error("timeout");
 }
 
 /**

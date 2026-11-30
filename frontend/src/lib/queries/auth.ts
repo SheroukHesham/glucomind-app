@@ -1,9 +1,34 @@
-import { login, syncDeviceAfterLogin, unregisterDevice } from "@/api/auth";
+import {
+  login,
+  registerAndSignIn,
+  syncDeviceAfterLogin,
+  unregisterDevice,
+} from "@/api/auth";
 import { fetchDeviceToken } from "@/functions/allowNotifications";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { signInWithCustomToken, signOut } from "firebase/auth";
 import { Platform } from "react-native";
 import { auth } from "../../firebase";
+import { IRegistrationData } from "@/interfaces";
+import Toast from "react-native-toast-message";
+import { router } from "expo-router";
+
+export function userRegistration() {
+  return useMutation({
+    mutationFn: async (data: {
+      payload: IRegistrationData;
+      signal?: AbortSignal;
+    }) => {
+      await registerAndSignIn(data.payload, data.signal);
+    },
+    onSuccess: () => {
+      router.push("/(tabs)");
+    },
+    onError: (error) => {
+      Toast.show({ text1: "Error Registering", text2: error.message });
+    },
+  });
+}
 
 export function useLogin() {
   return useMutation({
@@ -32,6 +57,9 @@ export function useLogin() {
         console.log("device sync failed", e);
       }
       return user;
+    },
+    onSuccess: () => {
+      router.push("/(tabs)");
     },
   });
 }

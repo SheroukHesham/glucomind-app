@@ -27,6 +27,7 @@ const RegisterAccountInfo = () => {
                     placeholder={input.placeholder}
                     keyboardType={input.keyboard}
                     secureTextEntry
+                    autoCapitalize="none"
                     //   onSubmitEditing={onSubmitEditing}
                     returnKeyType="next"
                     submitBehavior="submit"
@@ -57,6 +58,7 @@ const RegisterAccountInfo = () => {
                     id={input.id}
                     placeholder={input.placeholder}
                     keyboardType={input.keyboard}
+                    autoCapitalize={input.name === "email" ? "none" : "words"}
                     //   onSubmitEditing={onSubmitEditing}
                     returnKeyType="next"
                     submitBehavior="submit"

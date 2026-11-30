@@ -3,9 +3,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
 import { MEAL_CATEGORIES, MIN_PREFERRED_MEALS } from "@/data";
+import { ColorScheme, THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { RegisterFormValues } from "@/validations";
 import { Check, Plus, X } from "lucide-react-native";
+import { useColorScheme } from "nativewind";
 import * as React from "react";
 import { useController, useFormContext } from "react-hook-form";
 import { Pressable, View } from "react-native";
@@ -30,6 +32,9 @@ function MealChip({
   removable?: boolean;
   onPress: () => void;
 }) {
+  const { colorScheme } = useColorScheme();
+  const scheme: ColorScheme = colorScheme === "dark" ? "dark" : "light";
+  const colors = THEME[scheme];
   const Icon = removable ? X : selected ? Check : Plus;
   return (
     <Pressable
@@ -54,6 +59,7 @@ function MealChip({
       </Text>
       <Icon
         size={16}
+        color={colors.primaryForeground}
         className={selected ? "text-primary-foreground" : "text-primary"}
       />
     </Pressable>

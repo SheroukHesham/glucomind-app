@@ -30,10 +30,10 @@ export const emergencyContactSchema = (existingEmails: string[]) =>
 export const registerSchema = (existingEmails: string[]) =>
   loginSchema.concat(
     yup.object({
-      username: yup
+      name: yup
         .string()
-        .min(2, "Username should be at least 2 characters")
-        .required("Username is required"),
+        .min(2, "Name should be at least 2 characters")
+        .required("Name is required"),
       gender: yup
         .string()
         .oneOf(["Male", "Female"])
@@ -48,7 +48,8 @@ export const registerSchema = (existingEmails: string[]) =>
       dietaryRestrictions: yup.array().of(yup.string().required()),
       emergencyContacts: yup
         .array()
-        .of(emergencyContactSchema(existingEmails).required()),
+        .of(emergencyContactSchema(existingEmails).required())
+        .required(),
       likedMeals: yup
         .array()
         .of(yup.string().required())

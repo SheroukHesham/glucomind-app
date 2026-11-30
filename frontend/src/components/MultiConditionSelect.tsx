@@ -2,17 +2,15 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Text } from "@/components/ui/text";
 import * as PopoverPrimitive from "@rn-primitives/popover";
 import { useFocusEffect } from "expo-router";
 import { ChevronDown, TriangleAlert, X } from "lucide-react-native";
 import * as React from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, View } from "react-native";
+import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { ColorScheme, THEME } from "@/lib/theme";
+import { useColorScheme } from "nativewind";
 
 export type SelectableItem = {
   id: string;
@@ -43,6 +41,10 @@ export function MultiConditionSelect({
   const [search, setSearch] = React.useState("");
   const [otherText, setOtherText] = React.useState("");
   const triggerRef = React.useRef<PopoverPrimitive.TriggerRef>(null);
+
+  const { colorScheme } = useColorScheme();
+  const scheme: ColorScheme = colorScheme === "dark" ? "dark" : "light";
+  const colors = THEME[scheme];
 
   const filtered = items.filter((c) =>
     c.label.toLowerCase().includes(search.toLowerCase()),
@@ -97,29 +99,36 @@ export function MultiConditionSelect({
             <Badge
               key={id}
               variant={isAllergy(id) ? "destructive" : "secondary"}
-              className="flex-row items-center gap-1 pr-1"
+              className="flex-row items-center gap-1"
             >
-              {isAllergy(id) && <TriangleAlert size={11} />}
+              {isAllergy(id) && (
+                <TriangleAlert size={11} color={colors.foreground} />
+              )}
               <Text className="text-xs">{labelFor(id)}</Text>
               <Pressable onPress={() => removeBadge(id)} hitSlop={8}>
-                <X size={12} />
+                <X size={12} color={colors.foreground} />
               </Pressable>
             </Badge>
           ))}
         </View>
       )}
 
-      <Popover>
-        <PopoverTrigger asChild ref={triggerRef}>
-          <Pressable className="flex-row items-center justify-between rounded-md border border-input bg-background px-3 py-2.5 w-full">
+      <Dialog>
+        <DialogTrigger asChild ref={triggerRef}>
+          <Pressable
+            className="flex-row items-center justify-between rounded-md border border-input bg-background px-3 py-2.5 w-full"
+            onPress={() => {
+              Keyboard.dismiss();
+            }}
+          >
             <Text className="text-muted-foreground">
               {value.length > 0 ? `${value.length} selected` : placeholder}
             </Text>
             <ChevronDown size={16} className="text-muted-foreground" />
           </Pressable>
-        </PopoverTrigger>
+        </DialogTrigger>
 
-        <PopoverContent className="w-80 p-0">
+        <DialogContent className="w-80 p-0">
           <View className="p-2 border-b border-border">
             <Input
               placeholder="Search..."
@@ -129,17 +138,6 @@ export function MultiConditionSelect({
           </View>
 
           <ScrollView className="max-h-96">
-            {/* <Pressable
-              onPress={() => toggle(noneOptionId)}
-              className="flex-row items-center gap-3 px-3 py-2.5 border-b border-border"
-            >
-              <Checkbox
-                checked={value.includes(noneOptionId)}
-                onCheckedChange={() => toggle(noneOptionId)}
-              />
-              <Text className="font-medium">None of the above</Text>
-            </Pressable> */}
-
             {categories.map((category) => {
               const group = filtered.filter((c) => c.category === category);
               if (group.length === 0) return null;
@@ -188,8 +186,8 @@ export function MultiConditionSelect({
               )}
             </View>
           </ScrollView>
-        </PopoverContent>
-      </Popover>
+        </DialogContent>
+      </Dialog>
     </View>
   );
 }
