@@ -28,7 +28,7 @@ const log = (...args: unknown[]) => {
  *
  * In development the hook prints "[live] ..." lines that show exactly where it stops.
  */
-const getFreshToken = async (): Promise<string | null> =>
+export const getFreshToken = async (): Promise<string | null> =>
   (await auth.currentUser?.getIdToken()) ?? null;
 
 export function useLiveGlucose(userId: string | null) {
@@ -42,6 +42,7 @@ export function useLiveGlucose(userId: string | null) {
     const loadSnapshot = async () => {
       try {
         const token = await getFreshToken();
+        console.log(token);
         if (!token) return;
         const snapshot = await fetchCurrentReading(userId, token);
         if (!cancelled && snapshot) setReading((c) => newest(c, snapshot));

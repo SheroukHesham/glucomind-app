@@ -1,9 +1,8 @@
-import { DevicePlatform, login, syncDeviceAfterLogin } from "@/api/auth";
+import { login, syncDeviceAfterLogin, unregisterDevice } from "@/api/auth";
 import { fetchDeviceToken } from "@/functions/allowNotifications";
-import { useMutation } from "@tanstack/react-query";
-import { signInWithCustomToken } from "firebase/auth";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { signInWithCustomToken, signOut } from "firebase/auth";
 import { Platform } from "react-native";
-import Toast from "react-native-toast-message";
 import { auth } from "../../firebase";
 
 export function useLogin() {
@@ -22,13 +21,13 @@ export function useLogin() {
       try {
         const idToken = await auth.currentUser!.getIdToken();
         const fcmToken = await fetchDeviceToken();
-        console.log(fcmToken);
         if (Platform.OS === "ios" || Platform.OS === "android") {
           await syncDeviceAfterLogin(idToken, {
             fcmToken,
             platform: Platform.OS,
           });
         }
+        console.log(fcmToken);
       } catch (e) {
         console.log("device sync failed", e);
       }
@@ -38,8 +37,31 @@ export function useLogin() {
 }
 
 export function useLogout() {
-  // const fcm = await fetchDeviceToken();
-  // if (fcm) await apiFetch(/* your existing unregister-device route */);
-  // await signOut(auth);
-  // queryClient.clear();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const idToken = await auth.currentUser?.getIdToken();
+
+      if (!idToken) {
+        throw new Error("No authenticated user found.");
+      }
+
+      const fcm = await fetchDeviceToken();
+
+      if (fcm) {
+        await unregisterDevice(idToken, fcm);
+      }
+
+      await signOut(auth);
+    },
+
+    onSuccess: () => {
+      queryClient.clear();
+    },
+
+    onError: (error) => {
+      console.error("Error signing out:", error);
+    },
+  });
 }

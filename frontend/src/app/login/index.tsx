@@ -24,7 +24,6 @@ export default function Index() {
 
   const login = useLogin();
   const onSubmit = async (data: LoginFormValues) => {
-    console.log(data);
     try {
       await login.mutateAsync({ email: data.email, password: data.password });
       router.push("/(tabs)");

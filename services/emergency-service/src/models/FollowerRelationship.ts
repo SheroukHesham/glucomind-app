@@ -1,6 +1,13 @@
-import { Schema } from "mongoose";
+import mongoose, { Schema } from "mongoose";
 
-const followerRelationshipSchema = new Schema(
+export interface IFollowerRelationship {
+  patientUserId: mongoose.Types.ObjectId;
+  followerUserId: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const followerRelationshipSchema = new Schema<IFollowerRelationship>(
   {
     patientUserId: {
       type: Schema.Types.ObjectId,
@@ -15,23 +22,6 @@ const followerRelationshipSchema = new Schema(
       ref: "User",
       index: true,
     },
-
-    invitationId: {
-      type: Schema.Types.ObjectId,
-      required: true,
-      ref: "FollowerInvitation",
-    },
-
-    status: {
-      type: String,
-      enum: ["active", "revoked"],
-      default: "active",
-    },
-
-    acceptedAt: {
-      type: Date,
-      default: Date.now,
-    },
   },
   {
     timestamps: true,
@@ -41,4 +31,9 @@ const followerRelationshipSchema = new Schema(
 followerRelationshipSchema.index(
   { patientUserId: 1, followerUserId: 1 },
   { unique: true },
+);
+
+export default mongoose.model(
+  "FollowerRelationship",
+  followerRelationshipSchema,
 );

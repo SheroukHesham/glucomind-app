@@ -19,6 +19,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
 import { useAuthBootstrap } from "@/hooks/useAuthBootstrap";
+import { getIdToken } from "@firebase/auth";
 
 SplashScreen.preventAutoHideAsync();
 

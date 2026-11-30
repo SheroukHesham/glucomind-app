@@ -1,3 +1,4 @@
+import { Kafka } from "kafkajs";
 import { notifyUser } from "../notifications/notify";
 import { createKafka, consumerGroup } from "./client";
 import {
@@ -47,10 +48,11 @@ export function parseGlucoseEvent(raw: Buffer | null): GlucoseEvent | null {
     return null;
   }
 }
-
-const consumer = createKafka("consumer").consumer({
-  groupId: consumerGroup(GLUCOSE_EVENTS_TOPIC),
+const kafka = new Kafka({
+  clientId: "emergency-service-registration",
+  brokers: (process.env.KAFKA_BROKERS ?? "kafka:9092").split(","),
 });
+const consumer = kafka.consumer({ groupId: GLUCOSE_EVENTS_TOPIC });
 
 export async function startGlucoseEventConsumer(): Promise<void> {
   await consumer.connect();
