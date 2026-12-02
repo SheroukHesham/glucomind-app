@@ -72,17 +72,16 @@ export async function syncDeviceAfterLogin(
   },
 ): Promise<void> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const authToken = token ?? (await auth.currentUser?.getIdToken());
   await apiFetch(`${API.user}/users/me/settings`, {
     method: "PUT",
-    token: authToken,
+    auth: true,
     body: { timezone },
   });
 
   if (device.fcmToken) {
     await apiFetch(`${API.user}/devices/token`, {
       method: "PUT",
-      token: authToken,
+      auth: true,
       body: {
         fcmToken: device.fcmToken,
         platform: device.platform,
@@ -97,10 +96,9 @@ export async function unregisterDevice(
   token: string,
   fcmToken: string,
 ): Promise<void> {
-  const authToken = token ?? (await auth.currentUser?.getIdToken());
   return apiFetch(`${API.user}/logout`, {
     method: "POST",
-    token: authToken,
+    auth: true,
     body: { fcmToken },
   });
 }

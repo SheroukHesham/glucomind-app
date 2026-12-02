@@ -3,38 +3,49 @@ import { Text } from "@/components/ui/text";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLiveGlucose } from "@/hooks/useLiveGlucose";
-import { trendArrow } from "@/api/cgmStream";
-import { useEffect } from "react";
-import { Card } from "@/components/ui/card";
 import MealCards from "@/components/MealCards";
 import { useQuery } from "@tanstack/react-query";
 import { getUserMealPlan } from "@/api/recommender";
 import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react-native";
+import { ArrowRight, Plus } from "lucide-react-native";
 import { router } from "expo-router";
 import { medicationKeys, recommenderKeys } from "@/lib/queries/keys";
-import { Checkbox } from "@/components/ui/checkbox";
 import MedicationTracker from "@/components/MedicationTracker";
 import { getUserMedications } from "@/api/medications";
 import { formatMedicationTime } from "../../functions";
 import { useColorScheme } from "nativewind";
+import { useUser } from "@/auth/authProvider";
+import { useThemeColors } from "@/hooks/use-theme-color";
+import { useConnectSensor, useGetSensor } from "@/lib/queries/cgm";
 
 //todo: trend arrow
 export default function Index() {
-  const userId = "6a51438c0d07989baea70cd5";
-  const { reading, status } = useLiveGlucose(userId);
+  const { uid: userId } = useUser();
+  const { reading } = useLiveGlucose(userId);
   const { colorScheme } = useColorScheme();
+  const { colors } = useThemeColors();
 
   const { data, error, isFetching, isFetched } = useQuery({
     queryKey: recommenderKeys.getUserMealPlan(userId),
     queryFn: () => getUserMealPlan(userId),
   });
 
+  const { data: sensor } = useGetSensor(userId);
+
   //todo: change endpoint to get today's medications sorted according to time of intake, multiple times are shown as separate trackers
   const { data: medications } = useQuery({
     queryKey: medicationKeys.getUserMedications(userId),
     queryFn: () => getUserMedications(userId),
   });
+
+  const connect = useConnectSensor(userId);
+  const onConnectSensor = async () => {
+    try {
+      await connect.mutateAsync();
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   //todo:change to display meal depending on time of day
   const renderMealPlan = Object.entries(data?.day_plan ?? {}).map(
@@ -66,6 +77,7 @@ export default function Index() {
       />
     );
   });
+  console.log(sensor);
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -77,7 +89,18 @@ export default function Index() {
       >
         <View className="flex-col gap-y-3 min-h-60  ">
           <Text variant={"h3"}>Live Reading</Text>
-          <CgmIndicator value={reading?.glucoseLevel || 0} />
+          {sensor ? (
+            <CgmIndicator value={reading?.glucoseLevel || 0} />
+          ) : (
+            <Button
+              onPress={() => {
+                onConnectSensor();
+              }}
+            >
+              <Plus size={16} color={colors.foreground} />
+              <Text>Connect Sensor</Text>
+            </Button>
+          )}
         </View>
 
         <View className="flex-col gap-y-3 w-full ">

@@ -9,6 +9,7 @@ export async function getUserMedications(
     const response = await apiFetch<IMedication[]>(
       `${API.medication}/medications/${encodeURIComponent(userId)}`,
     );
+
     return response;
   } catch (error) {
     if (

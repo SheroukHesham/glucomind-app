@@ -8,9 +8,10 @@ import { Plus } from "lucide-react-native";
 import { useColorScheme } from "nativewind";
 import { THEME } from "@/lib/theme";
 import { router } from "expo-router";
+import { useUser } from "@/auth/authProvider";
 
 const Medications = () => {
-  const userId = "6a51438c0d07989baea70cd5";
+  const { uid: userId } = useUser();
 
   const { colorScheme } = useColorScheme();
   const colors = THEME[colorScheme === "dark" ? "dark" : "light"];

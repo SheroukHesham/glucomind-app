@@ -14,3 +14,8 @@ export const medicationKeys = {
   getMedicationDetails: (userId: string, medicationId?: string) =>
     [...medicationKeys.all, "medication", medicationId] as const,
 };
+
+export const cgmKeys = {
+  all: ["cgm"] as const,
+  getSensor: (userId: string) => [...cgmKeys.all, "getSensor", userId] as const,
+};

@@ -1,4 +1,5 @@
 import { getUserMealPlan } from "@/api/recommender";
+import { useUser } from "@/auth/authProvider";
 import MealCards from "@/components/MealCards";
 import { recommenderKeys } from "@/lib/queries/keys";
 import { useQuery } from "@tanstack/react-query";
@@ -7,7 +8,7 @@ import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const Meals = () => {
-  const userId = "6a51438c0d07989baea70cd5";
+  const { uid: userId } = useUser();
 
   const { data, error, isFetching, isFetched } = useQuery({
     queryKey: recommenderKeys.getUserMealPlan(userId),

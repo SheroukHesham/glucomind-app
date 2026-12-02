@@ -1,3 +1,5 @@
+import { getFreshToken } from "@/hooks/useLiveGlucose";
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -13,18 +15,24 @@ export interface ApiOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** Serialized as JSON. */
   body?: unknown;
-  /** JWT returned by POST /login. Sent as "Authorization: Bearer ...". */
-  token?: string | null;
+  auth?: boolean;
   /** Abort the request after this many milliseconds. */
   timeoutMs?: number;
 }
 
-/** JSON fetch helper: attaches the token, parses the response, throws ApiError for non-2xx. */
 export async function apiFetch<T = void>(
   url: string,
   options: ApiOptions = {},
 ): Promise<T> {
-  const { method = "GET", body, token, timeoutMs = 15_000 } = options;
+  const {
+    method = "GET",
+    body,
+    auth: withAuth = false,
+    timeoutMs = 15_000,
+  } = options;
+
+  const token = withAuth ? await getFreshToken() : null;
+  if (withAuth && !token) throw new ApiError(401, "Not signed in");
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

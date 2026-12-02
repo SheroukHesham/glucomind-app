@@ -149,3 +149,9 @@ export interface ISelectMedicationFrequencyList {
   label: string;
   value: TMedicationFrequency;
 }
+
+export interface ISensorInfo {
+  sensorId: string;
+  pairedAt: Date;
+  lastSeenAt: Date;
+}

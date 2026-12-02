@@ -58,9 +58,9 @@ export function useLogin() {
       }
       return user;
     },
-    onSuccess: () => {
-      router.push("/(tabs)");
-    },
+    // onSuccess: () => {
+    //   router.push("/(tabs)");
+    // },
   });
 }
 

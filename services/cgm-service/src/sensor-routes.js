@@ -8,6 +8,7 @@ const {
   getActiveSensorForUser,
 } = require("./sensors");
 const { seedMockHistory } = require("./seed-history");
+const { requireAuth } = require("./middleware/requireAuth");
 
 const STATUS_BY_CODE = {
   INVALID_USER: 400,
@@ -38,10 +39,11 @@ function createSensorRouter({ simulator }) {
   const router = express.Router();
   const simulationEnabled = process.env.SIMULATE_SENSORS !== "false";
 
-  // POST /cgm/sensors/pair   { userId, sensorId? }  ->  { sensorId, token }
-  router.post("/pair", async (req, res) => {
+  // POST /cgm/sensors/pair   { sensorId? }  ->  { sensorId, token }
+  router.post("/pair", requireAuth, async (req, res) => {
     try {
-      const { userId, sensorId } = req.body || {};
+      const userId = res.locals.userId; // from the verified token, never from the body
+      const { sensorId } = req.body || {};
       const paired = await pairSensor(userId, sensorId);
       if (simulationEnabled) simulator.start(paired.sensorId, paired.token);
       res.status(201).json(paired);
