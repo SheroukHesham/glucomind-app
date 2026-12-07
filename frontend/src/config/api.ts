@@ -23,4 +23,5 @@ export const API = {
   cgm: `${BASE}/cgm`,
   medication: `${BASE}/medication`,
   recommender: `${BASE}/recommender`,
+  notifications: `${BASE}/notifications`,
 } as const;

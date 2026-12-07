@@ -10,8 +10,6 @@
 //
 // Every service reads the whole topic and ignores the statuses it does not care about.
 
-import { IAuthData } from "../../interfaces";
-
 export const REGISTRATION_STATUSES = [
   "user-success",
   "recommendation-success",
@@ -41,12 +39,6 @@ export interface EmergencySlice {
     name: string;
     email: string;
   };
-}
-
-export interface RegistrationInput {
-  diet: DietSlice;
-  auth: IAuthData;
-  followers: EmergencySlice[];
 }
 
 /**

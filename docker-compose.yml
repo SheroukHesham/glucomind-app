@@ -165,6 +165,36 @@ services:
       redis:
         condition: service_healthy
 
+  notification-service:
+    build:
+      context: ./services/notification-service
+      target: dev
+    container_name: notification-service
+    secrets:
+      - firebase-key
+    ports:
+      - "3005:3005"
+    environment:
+      - PORT=3005
+      - MONGO_URI=mongodb://mongodb:27017/notificationdb
+      - KAFKA_BROKER=kafka:9092
+      - GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firebase-key
+      - SERVICE_NAME=notification-service
+    volumes:
+      - ./libs/kafka-utils/wait-for-kafka.sh:/wait-for-kafka.sh:ro
+      - ./secrets/firebase-key.json:/run/secrets/firebase-key:ro
+      - ./services/notification-service:/app
+      - /app/node_modules
+    stdin_open: true
+    tty: true
+    command: ["/wait-for-kafka.sh", "kafka", "npm", "run", "dev"]
+    depends_on:
+      mongodb:
+        condition: service_started
+      kafka:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
   mailpit:
     image: axllent/mailpit
     ports:

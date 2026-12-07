@@ -33,7 +33,23 @@ followerRelationshipSchema.index(
   { unique: true },
 );
 
-export default mongoose.model(
+const FollowerRelationship = mongoose.model(
   "FollowerRelationship",
   followerRelationshipSchema,
 );
+
+export async function getPatientFollowers(
+  patientId: mongoose.Types.ObjectId,
+): Promise<IFollowerRelationship[] | undefined> {
+  try {
+    const followers = await FollowerRelationship.find({
+      patientUserId: patientId,
+    }).lean<IFollowerRelationship[]>();
+
+    return followers;
+  } catch (error) {
+    console.error("Error getting patient followers:", error);
+    throw error;
+  }
+}
+export default FollowerRelationship;

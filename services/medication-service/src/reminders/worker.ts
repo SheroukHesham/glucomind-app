@@ -15,6 +15,7 @@ import {
   removeReminderSlot,
   resolveTimezone,
 } from "./scheduler";
+import { publishNotification } from "../kafka/publishNotification";
 
 type ReminderJobData = { medicationId: string; slot?: string };
 
@@ -55,20 +56,27 @@ async function handleReminder(job: Job<ReminderJobData>): Promise<string> {
     dosage: medication.dosage,
     notes: medication.notes,
   });
-  const delivered = await notifyUser(
-    medication.userId,
-    { title, body },
-    { type: "medication-reminder", medicationId: medication.id, slot },
-  );
+  // const delivered = await notifyUser(
+  //   medication.userId,
+  //   { title, body },
+  //   { type: "medication-reminder", medicationId: medication.id, slot },
+  // );
+  await publishNotification({
+    dedupeKey: `med:${medication.id}:${slot}:${dueAt}`, // same job retried = same key
+    recipientUserId: medication.userId,
+    type: "medication-reminder",
+    title,
+    message: body,
+    data: { medicationId: medication.id, slot },
+    priority: "high",
+  });
 
   // A one-time dose is done: don't let its yearly cron fire again.
   if (medication.frequency === "once") {
     await removeReminderSlot(medicationId, slot);
   }
 
-  return delivered > 0
-    ? `sent to ${delivered} device(s)`
-    : "skipped: user has no devices";
+  return "published to notification-service";
 }
 
 export async function processJob(job: Job): Promise<string> {

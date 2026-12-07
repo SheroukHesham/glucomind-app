@@ -7,6 +7,8 @@ import {
   TGlucoseCriticality,
   TGlucoseTrend,
 } from "./contracts/glucose-events";
+import { getPatientFollowers } from "../models/FollowerRelationship";
+import { publishNotification } from "./publishNotification";
 
 const CRITICALITIES: readonly string[] = [
   "slightly_abnormal",
@@ -87,7 +89,17 @@ export async function startGlucoseEventConsumer(): Promise<void> {
         notificationBody = `CRITICAL: ${glucoseLevel} mg/dL (${trend}). Seek help immediately!`;
       }
 
-      notifyUser(userId, { title: notificationTitle, body: notificationBody });
+      const followers = await getPatientFollowers(userId);
+      for (let follower of followers)
+        await publishNotification({
+          dedupeKey: `glucose:${userId}:${glucoseLevel.timestamp}:${glucoseLevel}`, // the same reading alerts once
+          recipientUserId: follower.followerUserId.toString(),
+          type: "emergency-alert",
+          title: notificationTitle,
+          message: notificationBody,
+          data: { userId },
+          priority: "high",
+        });
     },
   });
 }

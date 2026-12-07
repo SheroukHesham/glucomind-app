@@ -6,7 +6,6 @@ import {
   InvitationError,
   inviteFollowers,
 } from "../registration/followerInvitationService";
-import Notification from "../models/Notification";
 import {
   createRelationship,
   deleteRelationship,
@@ -140,19 +139,6 @@ export function createFollowerInvitationRouter(): Router {
       await deleteRelationship(relationshipId);
     } catch (error) {
       console.error("Error deleting relationship: ", error);
-    }
-  });
-
-  router.get(`/notifications/:userId`, async (req, res) => {
-    try {
-      const userId = req.params.userId;
-      const notifications = await Notification.find({
-        recipientUserId: userId,
-      });
-      return res.json(notifications);
-    } catch (err) {
-      console.error("Error getting notifications: ", err);
-      res.status(500).json({ error: "Error retrieving notifications." });
     }
   });
 

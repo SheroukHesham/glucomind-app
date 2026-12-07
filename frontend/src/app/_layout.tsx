@@ -20,6 +20,7 @@ import {
   type ColorScheme,
 } from "../lib/theme";
 import { AuthProvider, useAuthState } from "@/auth/authProvider";
+import { NotificationSocket } from "@/notifications/NotificationSocket";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -54,6 +55,7 @@ function AppShell() {
 
   return (
     <ThemeProvider value={NAV_THEME[scheme]}>
+      {user && <NotificationSocket />}
       <View
         style={[
           { flex: 1, backgroundColor: colors.background },

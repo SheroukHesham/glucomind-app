@@ -62,6 +62,7 @@ create_topic device-tokens 3 1 cleanup.policy=compact
 
 # Registration workflow
 create_topic registration 3 1
+create_topic notifications 3 1
 # create_topic registration.diet.command 3 1
 # create_topic registration.emergency.command 3 1
 # create_topic registration.medication.command 3 1

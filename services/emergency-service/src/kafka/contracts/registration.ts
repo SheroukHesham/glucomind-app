@@ -35,8 +35,10 @@ export interface DietSlice {
 
 /** One follower to invite; emergency-service stores these. */
 export interface EmergencySlice {
-  name: string;
-  email: string;
+  follower: {
+    name: string;
+    email: string;
+  };
 }
 
 /**

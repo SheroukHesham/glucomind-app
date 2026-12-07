@@ -63,14 +63,11 @@ export async function registerAndSignIn(
  *  - timezone: reminders and the 3:00 AM meal plan are scheduled in the user's local time
  *  - fcmToken: the emergency and medication services keep their own copy to send push notifications
  */
-export async function syncDeviceAfterLogin(
-  token: string,
-  device: {
-    fcmToken: string | null;
-    platform: DevicePlatform;
-    deviceId?: string;
-  },
-): Promise<void> {
+export async function syncDeviceAfterLogin(device: {
+  fcmToken: string | null;
+  platform: DevicePlatform;
+  deviceId?: string;
+}): Promise<void> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   await apiFetch(`${API.user}/users/me/settings`, {
     method: "PUT",
@@ -92,10 +89,7 @@ export async function syncDeviceAfterLogin(
 }
 
 /** Call on logout, before discarding the access token. */
-export async function unregisterDevice(
-  token: string,
-  fcmToken: string,
-): Promise<void> {
+export async function unregisterDevice(fcmToken: string): Promise<void> {
   return apiFetch(`${API.user}/logout`, {
     method: "POST",
     auth: true,

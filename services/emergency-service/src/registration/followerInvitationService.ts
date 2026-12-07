@@ -3,7 +3,6 @@ import FollowerInvitation, {
   FollowerInvitationStatus,
   IFollowerInvitation,
 } from "../models/FollowerInvitations";
-import Notification from "../models/Notification";
 import UserDirectory from "../models/userDirectory";
 import { notifyUser } from "../notifications/notify"; // adjust: this service's push helper (userId, {title, body}, data)
 import { sendInvitationEmail } from "./inviteEmail";
@@ -13,6 +12,7 @@ import type {
   UserSuccessEvent,
 } from "../kafka/contracts/registration";
 import FollowerRelationship from "../models/FollowerRelationship";
+import { publishNotification } from "../kafka/publishNotification";
 
 const NOTIFICATION_TYPE = "follower_invitation";
 const MAX_FOLLOWERS = 10; // per registration
@@ -454,40 +454,24 @@ async function deliverToRegisteredUser(
   const title = "New follower invitation";
   const message = `${inviterName} invited you to be their follower.`;
 
-  // 1. persist (a unique index on recipient + type + data.invitationId makes this idempotent)
-  try {
-    await Notification.create({
-      recipientUserId: inviteeUserId,
-      type: NOTIFICATION_TYPE,
-      title,
-      message,
-      data: {
-        invitationId,
-        inviterUserId: String(invitation.inviterUserId),
-        inviterName,
-      },
-    });
-  } catch (err) {
-    if (!isDuplicateKey(err)) throw err;
-  }
+  await publishNotification({
+    dedupeKey: `invite:${invitationId}`,
+    recipientUserId: inviteeUserId,
+    type: "follower-invitation",
+    title,
+    message,
+    data: {
+      invitationId,
+      inviterUserId: String(invitation.inviterUserId),
+      inviterName,
+    },
+  });
 
   // 2. move the status exactly once
   const moved = await FollowerInvitation.updateOne(
     { _id: invitation._id, status: "pending_signup" },
     { $set: { status: "pending_acceptance", inviteeUserId } },
   );
-
-  // 3. push only for the worker that moved it. Best effort: the notification is already stored,
-  //    and a user who just registered may not have a device token yet.
-  if (moved.modifiedCount === 1) {
-    await notifyUser(
-      inviteeUserId,
-      { title, body: message },
-      { type: NOTIFICATION_TYPE, invitationId },
-    ).catch((err: unknown) =>
-      console.error(`[invitations] push for ${invitationId} failed:`, err),
-    );
-  }
 }
 
 /**

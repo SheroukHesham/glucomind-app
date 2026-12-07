@@ -21,9 +21,8 @@ export function useAuthBootstrap(): User | null | undefined {
 
     const sync = async () => {
       try {
-        const idToken = await user.getIdToken();
         const fcmToken = await fetchDeviceToken(); // null in Expo Go
-        await syncDeviceAfterLogin(idToken, {
+        await syncDeviceAfterLogin({
           fcmToken,
           platform: Platform.OS as DevicePlatform,
         });

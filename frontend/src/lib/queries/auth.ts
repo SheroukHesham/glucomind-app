@@ -44,10 +44,9 @@ export function useLogin() {
 
       // Never let a push problem block login.
       try {
-        const idToken = await auth.currentUser!.getIdToken();
         const fcmToken = await fetchDeviceToken();
         if (Platform.OS === "ios" || Platform.OS === "android") {
-          await syncDeviceAfterLogin(idToken, {
+          await syncDeviceAfterLogin({
             fcmToken,
             platform: Platform.OS,
           });
@@ -78,7 +77,7 @@ export function useLogout() {
       const fcm = await fetchDeviceToken();
 
       if (fcm) {
-        await unregisterDevice(idToken, fcm);
+        await unregisterDevice(fcm);
       }
 
       await signOut(auth);

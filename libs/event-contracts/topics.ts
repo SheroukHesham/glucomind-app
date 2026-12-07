@@ -6,6 +6,7 @@ export const TOPICS = {
   DEVICE_TOKENS: "device-tokens",
   USER_SETTINGS: "user-settings",
   REGISTRATION: "registration",
+  NOTIFICATIONS: "notifications",
   // USER_CREATION_EVENTS: "user-creation-events",
   // REGISTRATION_MEDICATION_COMMAND: "registration.medication.command",
   // REGISTRATION_DIET_COMMAND: "registration.diet.command",

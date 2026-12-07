@@ -7,11 +7,14 @@ import {
   HeaderProfileButton,
   HeaderTitle,
 } from "../../components/AppHeader";
+import { useUnreadCount } from "@/notifications/queries";
+import { Tabs } from "expo-router";
 
 export default function TabLayout() {
   const { colorScheme } = useColorScheme();
   const scheme: ColorScheme = colorScheme === "dark" ? "dark" : "light";
   const colors = THEME[scheme];
+  const unread = useUnreadCount();
 
   return (
     <Drawer
@@ -52,6 +55,7 @@ export default function TabLayout() {
         name="medications"
         options={{ drawerLabel: "Medications", title: "Medications" }}
       />
+
       <Drawer.Screen
         name="medication-details"
         options={{
@@ -71,6 +75,21 @@ export default function TabLayout() {
         options={{
           title: "Profile",
           drawerItemStyle: { display: "none" },
+        }}
+      />
+      {/* <Drawer.Screen
+        name="notifications"
+        options={{
+          title: "Notifications",
+          drawerItemStyle: { display: "none" },
+        }}
+      /> */}
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          title: "Notifications",
+          tabBarBadge: unread > 0 ? (unread > 99 ? "99+" : unread) : undefined,
+          // tabBarIcon: ...
         }}
       />
     </Drawer>
