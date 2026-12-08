@@ -3,9 +3,9 @@ import { useUser } from "@/auth/authProvider";
 import MealCards from "@/components/MealCards";
 import { recommenderKeys } from "@/lib/queries/keys";
 import { useQuery } from "@tanstack/react-query";
-import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Text } from "@/components/ui/text";
 
 const Meals = () => {
   const { uid: userId } = useUser();
@@ -34,8 +34,11 @@ const Meals = () => {
         className="flex-1 bg-background"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerClassName="grow gap-y-5 px-4 py-6"
+        contentContainerClassName="grow gap-y-5 px-4 "
       >
+        <View className="flex-row w-full justify-between items-center">
+          <Text variant={"h3"}>Meals</Text>
+        </View>
         {renderMealPlan}
       </ScrollView>
     </SafeAreaView>

@@ -4,7 +4,6 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  Text,
   View,
 } from "react-native";
 import { useRouter, type Href } from "expo-router";
@@ -16,6 +15,7 @@ import {
   useUnreadCount,
 } from "@/notifications/queries";
 import { useThemeColors } from "@/hooks/use-theme-color";
+import { Text } from "@/components/ui/text";
 
 /** Where tapping a notification goes. Adjust the paths to your routes. */
 function destination(n: AppNotification): Href | null {
@@ -81,17 +81,13 @@ export default function NotificationsScreen() {
           padding: 16,
         }}
       >
-        <Text
-          style={{ color: colors.foreground, fontSize: 20, fontWeight: "600" }}
-        >
-          Notifications
-        </Text>
+        <Text variant={"h3"}>Notifications</Text>
         {unread > 0 && (
           <Pressable
             onPress={() => markAllRead.mutate()}
             disabled={markAllRead.isPending}
           >
-            <Text style={{ color: colors.primary }}>Mark all read</Text>
+            <Text>Mark all read</Text>
           </Pressable>
         )}
       </View>
@@ -113,8 +109,8 @@ export default function NotificationsScreen() {
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <Text
+            variant={"muted"}
             style={{
-              color: colors.mutedForeground,
               textAlign: "center",
               marginTop: 48,
             }}
@@ -153,18 +149,18 @@ export default function NotificationsScreen() {
               <Text
                 style={{
                   flex: 1,
-                  color: colors.foreground,
+
                   fontWeight: item.read ? "400" : "700",
                 }}
                 numberOfLines={1}
               >
                 {item.title}
               </Text>
-              <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
+              <Text variant={"muted"} style={{ fontSize: 12 }}>
                 {timeAgo(item.createdAt)}
               </Text>
             </View>
-            <Text style={{ color: colors.mutedForeground, marginTop: 4 }}>
+            <Text variant={"muted"} style={{ marginTop: 4 }}>
               {item.message}
             </Text>
           </Pressable>

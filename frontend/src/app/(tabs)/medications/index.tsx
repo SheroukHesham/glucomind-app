@@ -36,7 +36,7 @@ const Medications = () => {
         className="flex-1 bg-background"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerClassName="grow gap-y-5 px-4 py-6 pt-0"
+        contentContainerClassName="grow gap-y-5 px-4"
       >
         <View className="flex-row w-full justify-between items-center">
           <Text variant={"h3"}>Medications</Text>
@@ -44,7 +44,7 @@ const Medications = () => {
             variant={"secondary"}
             onPress={() => {
               router.push({
-                pathname: "/(tabs)/medication-form",
+                pathname: "/medications/medication-form",
                 params: { formType: "create", paramUserId: userId },
               });
             }}

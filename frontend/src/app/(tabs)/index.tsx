@@ -85,7 +85,7 @@ export default function Index() {
         className="flex-1 bg-background"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerClassName="grow gap-y-5 px-4 py-6"
+        contentContainerClassName="grow gap-y-5 px-4"
       >
         <View className="flex-col gap-y-3 min-h-60  ">
           <Text variant={"h3"}>Live Reading</Text>

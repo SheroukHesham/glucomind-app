@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { IMedication } from "@/interfaces";
-import { daysMap, formatMedicationTime } from "../../functions";
+import { daysMap, formatMedicationTime } from "@/functions";
 import MedicationForm from "@/components/EditMedicationForm";
 import {
   useDeleteMedication,

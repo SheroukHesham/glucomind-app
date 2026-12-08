@@ -39,7 +39,7 @@ const MedicationCard = ({ medication }: IProps) => {
 
   const handlePress = () => {
     router.push({
-      pathname: "/(tabs)/medication-details",
+      pathname: "/(tabs)/medications/medication-details",
       params: {
         userId: medication.userId,
         medicationId: medication._id,
