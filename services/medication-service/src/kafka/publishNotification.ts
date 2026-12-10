@@ -45,9 +45,11 @@ export async function publishNotification(
     occurredAt: new Date().toISOString(),
   };
   const p = await getProducer();
+  console.log("publishing");
   await p.send({
     topic: TOPICS.NOTIFICATIONS,
     acks: -1,
     messages: [{ key: request.recipientUserId, value: JSON.stringify(event) }],
   });
+  console.log("published");
 }

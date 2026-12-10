@@ -9,6 +9,7 @@ import {
 } from "./contracts/glucose-events";
 import { getPatientFollowers } from "../models/FollowerRelationship";
 import { publishNotification } from "./publishNotification";
+import userDirectory from "../models/userDirectory";
 
 const CRITICALITIES: readonly string[] = [
   "slightly_abnormal",
@@ -20,6 +21,37 @@ const TRENDS: readonly string[] = [
   "rising",
   "steady",
 ] satisfies TGlucoseTrend[];
+
+function alertText(
+  criticality: string | undefined,
+  level: number,
+  trend: string,
+  who: string | null, // null = the message is for the patient himself
+) {
+  const subject = who ? `${who}'s glucose is` : "Your glucose is";
+  switch (criticality) {
+    case "slightly_abnormal":
+      return {
+        title: "⚠️ Glucose slightly abnormal",
+        message: `${subject} ${level} mg/dL (${trend}). ${who ? "Keep an eye on them." : "Monitor closely."}`,
+      };
+    case "high_low":
+      return {
+        title: "❗ Glucose high/low",
+        message: `${subject} ${level} mg/dL (${trend}). ${who ? "They may need help." : "Take action if needed."}`,
+      };
+    case "critical":
+      return {
+        title: "🚨 Critical glucose alert",
+        message: `CRITICAL: ${subject} ${level} mg/dL (${trend}). ${who ? "Check on them now!" : "Seek help immediately!"}`,
+      };
+    default:
+      return {
+        title: "🚨 Blood glucose alert",
+        message: `${subject} ${level} mg/dL. ${who ? "Please check on them." : "Please take action!"}`,
+      };
+  }
+}
 
 /** Returns null for malformed messages (skipped, not retried). */
 export function parseGlucoseEvent(raw: Buffer | null): GlucoseEvent | null {
@@ -73,33 +105,52 @@ export async function startGlucoseEventConsumer(): Promise<void> {
         console.error("Missing required fields in message");
         return;
       }
+      // One id per reading, identical on redelivery. Use the reading's own timestamp field if
+      // your event has one under another name (check the cgm payload), otherwise Kafka's.
+      const readingId = message.timestamp;
 
-      // Example: Use criticality to customize notification
-      let notificationTitle = "🚨 Blood Glucose Alert";
-      let notificationBody = `Your blood glucose level is ${glucoseLevel} mg/dL. Please take action!`;
-
-      if (criticality === "slightly_abnormal") {
-        notificationTitle = "⚠️ Glucose Slightly Abnormal";
-        notificationBody = `Your glucose is ${glucoseLevel} mg/dL (${trend}). Monitor closely.`;
-      } else if (criticality === "high_low") {
-        notificationTitle = "❗ Glucose High/Low";
-        notificationBody = `Your glucose is ${glucoseLevel} mg/dL (${trend}). Take action if needed.`;
-      } else if (criticality === "critical") {
-        notificationTitle = "🚨 Critical Glucose Alert";
-        notificationBody = `CRITICAL: ${glucoseLevel} mg/dL (${trend}). Seek help immediately!`;
-      }
-
-      const followers = await getPatientFollowers(userId);
-      for (let follower of followers)
-        await publishNotification({
-          dedupeKey: `glucose:${userId}:${glucoseLevel.timestamp}:${glucoseLevel}`, // the same reading alerts once
-          recipientUserId: follower.followerUserId.toString(),
+      const alertFor = (recipientUserId: string, who: string | null) => {
+        const { title, message: text } = alertText(
+          criticality,
+          glucoseLevel,
+          trend,
+          who,
+        );
+        return publishNotification({
+          dedupeKey: `glucose:${userId}:${readingId}`, // per recipient on the receiving side
+          recipientUserId,
           type: "emergency-alert",
-          title: notificationTitle,
-          message: notificationBody,
+          title,
+          message: text,
           data: { userId },
           priority: "high",
         });
+      };
+
+      try {
+        await alertFor(userId, null); // the patient first: nothing below can delay or block it
+
+        const [followers, patient] = await Promise.all([
+          getPatientFollowers(userId),
+          userDirectory.findOne({ userId }).lean(), // same import as in followerInvitationService
+        ]);
+        const who = patient?.name ?? "Your patient";
+
+        const results = await Promise.allSettled(
+          followers.map((f) => alertFor(f.followerUserId.toString(), who)),
+        );
+        const failed = results.filter((r) => r.status === "rejected");
+        if (failed.length > 0)
+          throw new Error(`${failed.length} follower alert(s) not published`);
+      } catch (error) {
+        // Rethrow: Kafka redelivers the reading. Alerts already published are not pushed twice,
+        // because the same dedupeKey is recognised by notification-service.
+        console.error(
+          "[emergency] glucose alert failed, will be retried:",
+          error,
+        );
+        throw error;
+      }
     },
   });
 }

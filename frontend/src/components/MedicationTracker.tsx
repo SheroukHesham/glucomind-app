@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Checkbox } from "./ui/checkbox";
 import { Text } from "./ui/text";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Button } from "./ui/button";
 import { Check } from "lucide-react-native";
+import { router } from "expo-router";
 
 interface IProps {
   name: string;

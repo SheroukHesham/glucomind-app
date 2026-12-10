@@ -1,5 +1,5 @@
 import { IMedication } from "@/interfaces";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { daysMap, formatCalendarDate } from "@/functions";
 import { Controller, useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -30,6 +30,7 @@ import DateCalendarPicker from "@/components/DateCalendarPicker";
 import { Button } from "@/components/ui/button";
 import Toast from "react-native-toast-message";
 import { ApiError } from "@/api/client";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const MedicationForm = () => {
   const {
@@ -119,7 +120,6 @@ const MedicationForm = () => {
         Toast.show({
           type: "error",
           text1: "Failed to update medication:",
-          text2: error.response.error,
         });
       }
     } else {
@@ -134,300 +134,311 @@ const MedicationForm = () => {
         Toast.show({
           type: "error",
           text1: "Failed to add medication:",
-          text2: error.response.error,
         });
       }
     }
   };
 
   return (
-    <View className="flex-col gap-y-4">
-      <View>
-        <View className="flex-row items-center mb-2  gap-x-1 ">
-          <Label className="text-lg">Name</Label>
-        </View>
-        <Controller
-          control={form.control}
-          name="name"
-          render={({
-            field: { onChange, onBlur, value },
-            fieldState: { error },
-          }) => (
-            <>
-              <Input
-                id="name"
-                placeholder="Enter your medication name"
-                keyboardType="default"
-                returnKeyType="next"
-                submitBehavior="submit"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-              />
-              {error && (
-                <Text className="text-red-700 font-medium">
-                  {error.message}
-                </Text>
+    <SafeAreaView className="flex-1 bg-background">
+      <ScrollView
+        className="flex-1 bg-background"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerClassName="grow gap-y-5 px-4 pb-4"
+      >
+        <View className="flex-col gap-y-4 bg-background">
+          <View>
+            <View className="flex-row items-center mb-2  gap-x-1 ">
+              <Label className="text-lg">Name</Label>
+            </View>
+            <Controller
+              control={form.control}
+              name="name"
+              render={({
+                field: { onChange, onBlur, value },
+                fieldState: { error },
+              }) => (
+                <>
+                  <Input
+                    id="name"
+                    placeholder="Enter your medication name"
+                    keyboardType="default"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                  />
+                  {error && (
+                    <Text className="text-red-700 font-medium">
+                      {error.message}
+                    </Text>
+                  )}
+                </>
               )}
-            </>
-          )}
-        />
-      </View>
+            />
+          </View>
 
-      <View>
-        <View className="flex-row items-center mb-2  gap-x-1 ">
-          <PillBottle
-            size={16}
-            color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
-          />
-          <Label className="text-lg">Dosage</Label>
-        </View>
-        <Controller
-          control={form.control}
-          name="dosage"
-          render={({
-            field: { onChange, onBlur, value },
-            fieldState: { error },
-          }) => (
-            <>
-              <Input
-                id="dosage"
-                placeholder="Enter your medication dosage"
-                keyboardType="default"
-                returnKeyType="next"
-                submitBehavior="submit"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
+          <View>
+            <View className="flex-row items-center mb-2  gap-x-1 ">
+              <PillBottle
+                size={16}
+                color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
               />
-              {error && (
-                <Text className="text-red-700 font-medium">
-                  {error.message}
-                </Text>
+              <Label className="text-lg">Dosage</Label>
+            </View>
+            <Controller
+              control={form.control}
+              name="dosage"
+              render={({
+                field: { onChange, onBlur, value },
+                fieldState: { error },
+              }) => (
+                <>
+                  <Input
+                    id="dosage"
+                    placeholder="Enter your medication dosage"
+                    keyboardType="default"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                  />
+                  {error && (
+                    <Text className="text-red-700 font-medium">
+                      {error.message}
+                    </Text>
+                  )}
+                </>
               )}
-            </>
-          )}
-        />
-      </View>
-
-      <View>
-        <View className="flex-row items-center mb-2  gap-x-1">
-          <Repeat1
-            size={16}
-            color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
-          />
-          <Label className="text-lg">Intake Frequency</Label>
-        </View>
-        <Controller
-          control={form.control}
-          name="frequency"
-          render={({
-            field: { onChange, onBlur, value },
-            fieldState: { error },
-          }) => (
-            <SingleSelect
-              selectLabel="Intake Frequency"
-              list={SELECT_MEDICATION_FREQUENCY_LIST}
-              placeholder="Select the medication intake frequency"
-              value={value}
-              onChange={(value) => {
-                onChange(value);
-                if (value !== "times_per_day") {
-                  form.setValue("times", [form.getValues("times")[0]]);
-                  setTimesPerDay(1);
-                }
-                if (value !== "weekly") {
-                  form.setValue("dayOfWeek", undefined);
-                }
-                if (value !== "monthly") {
-                  form.setValue("dayOfMonth", undefined);
-                }
-              }}
-              onBlur={onBlur}
-              error={error?.message}
             />
-          )}
-        />
-      </View>
-
-      {form.watch("frequency") === "times_per_day" && (
-        <View className="flex-row gap-x-4">
-          <View className="flex-row items-center gap-x-1 mb-2">
-            <Repeat1
-              size={16}
-              color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
-            />
-            <Label className="text-lg">Times per Day</Label>
           </View>
-          <SingleSelect
-            selectLabel="Times per Day"
-            disabled={!(form.watch("frequency") === "times_per_day")}
-            list={Array.from({ length: MAX_TIMES_PER_DAY }, (_, index) => ({
-              value: (index + START).toString(),
-              label: (index + START).toString(),
-            }))}
 
-            value={timesPerDay?.toString()}
-            onChange={(value) => setTimesPerDay(Number(value))}
-            size="sm"
-          />
-        </View>
-      )}
-      {form.watch("frequency") === "weekly" && (
-        <View className="flex-col ">
-          <View className="flex-row items-center gap-x-1 mb-2">
-            <Calendar1
-              size={16}
-              color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
-            />
-            <Label className="text-lg">Day of The Week</Label>
-          </View>
-          <Controller
-            control={form.control}
-            name="dayOfWeek"
-            render={({
-              field: { onChange, onBlur, value },
-              fieldState: { error },
-            }) => (
-              <SingleSelect
-                selectLabel="Day of the Week"
-                list={Array.from({ length: 6 }, (_, index) => ({
-                  value: index.toString(),
-                  label: daysMap[index],
-                }))}
-                placeholder="Select the day of week"
-                value={value?.toString()}
-                onChange={onChange}
-                onBlur={onBlur}
-                error={error?.message}
+          <View>
+            <View className="flex-row items-center mb-2  gap-x-1">
+              <Repeat1
+                size={16}
+                color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
               />
-            )}
-          />
-        </View>
-      )}
-      {form.watch("frequency") === "monthly" && (
-        <View className="flex-col ">
-          <View className="flex-row items-center gap-x-1 mb-2">
-            <Calendar1
-              size={16}
-              color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
+              <Label className="text-lg">Intake Frequency</Label>
+            </View>
+            <Controller
+              control={form.control}
+              name="frequency"
+              render={({
+                field: { onChange, onBlur, value },
+                fieldState: { error },
+              }) => (
+                <SingleSelect
+                  selectLabel="Intake Frequency"
+                  list={SELECT_MEDICATION_FREQUENCY_LIST}
+                  placeholder="Select the medication intake frequency"
+                  value={value}
+                  onChange={(value) => {
+                    onChange(value);
+                    if (value !== "times_per_day") {
+                      form.setValue("times", [form.getValues("times")[0]]);
+                      setTimesPerDay(1);
+                    }
+                    if (value !== "weekly") {
+                      form.setValue("dayOfWeek", undefined);
+                    }
+                    if (value !== "monthly") {
+                      form.setValue("dayOfMonth", undefined);
+                    }
+                  }}
+                  onBlur={onBlur}
+                  error={error?.message}
+                />
+              )}
             />
-            <Label className="text-lg">Day of The Month</Label>
           </View>
-          <Controller
-            control={form.control}
-            name="dayOfMonth"
-            render={({
-              field: { onChange, onBlur, value },
-              fieldState: { error },
-            }) => (
+
+          {form.watch("frequency") === "times_per_day" && (
+            <View className="flex-row gap-x-4">
+              <View className="flex-row items-center gap-x-1 mb-2">
+                <Repeat1
+                  size={16}
+                  color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
+                />
+                <Label className="text-lg">Times per Day</Label>
+              </View>
               <SingleSelect
-                selectLabel="Day of the Month"
-                list={Array.from({ length: 31 }, (_, index) => ({
-                  value: (index + 1).toString(),
-                  label: (index + 1).toString(),
+                selectLabel="Times per Day"
+                disabled={!(form.watch("frequency") === "times_per_day")}
+                list={Array.from({ length: MAX_TIMES_PER_DAY }, (_, index) => ({
+                  value: (index + START).toString(),
+                  label: (index + START).toString(),
                 }))}
-                placeholder="Select day of the month"
-                value={value?.toString()}
-                onChange={onChange}
-                onBlur={onBlur}
-                error={error?.message}
+
+                value={timesPerDay?.toString()}
+                onChange={(value) => setTimesPerDay(Number(value))}
+                size="sm"
               />
-            )}
-          />
-        </View>
-      )}
-
-      <MedicationTimePicker form={form} timesPerDay={timesPerDay} />
-
-      <View>
-        <View className="flex-row items-center gap-x-1 mb-2">
-          <CalendarDays
-            size={16}
-            color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
-          />
-          <Label className="text-lg">Intake Duration</Label>
-        </View>
-
-        <View className="flex-row justify-between mr-2">
-          {form.watch("frequency") === "once" ? (
-            <Text>On {form.watch("startDate") ?? "-"}</Text>
-          ) : (
-            <View>
-              <Text className="font-semibold">
-                Start {form.watch("startDate") ?? "-"}
-              </Text>
-              <Text className="font-semibold">
-                End {form.watch("endDate") ?? "-"}
-              </Text>
             </View>
           )}
-          <DateCalendarPicker
-            startDate={startDate}
-            endDate={endDate}
-            onDateChange={onDateChange}
-          />
-        </View>
-        <Controller
-          control={form.control}
-          name="startDate"
-          render={({
-            field: { onChange, onBlur, value },
-            fieldState: { error },
-          }) => (
-            <>
-              {error && (
-                <Text className="text-red-700 font-medium">
-                  {error.message}
-                </Text>
-              )}
-            </>
-          )}
-        />
-      </View>
-
-      <View>
-        <View className="flex-row items-center gap-x-1 mb-2">
-          <NotebookPen
-            size={16}
-            color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
-          />
-          <Label className="text-lg">Notes</Label>
-        </View>
-
-        <Controller
-          control={form.control}
-          name="notes"
-          render={({
-            field: { onChange, onBlur, value },
-            fieldState: { error },
-          }) => (
-            <>
-              <Input
-                id="notes"
-                placeholder="Eg: After Meal"
-                keyboardType="default"
-                returnKeyType="next"
-                submitBehavior="submit"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                multiline={true}
-                textAlignVertical="top"
+          {form.watch("frequency") === "weekly" && (
+            <View className="flex-col ">
+              <View className="flex-row items-center gap-x-1 mb-2">
+                <Calendar1
+                  size={16}
+                  color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
+                />
+                <Label className="text-lg">Day of The Week</Label>
+              </View>
+              <Controller
+                control={form.control}
+                name="dayOfWeek"
+                render={({
+                  field: { onChange, onBlur, value },
+                  fieldState: { error },
+                }) => (
+                  <SingleSelect
+                    selectLabel="Day of the Week"
+                    list={Array.from({ length: 6 }, (_, index) => ({
+                      value: index.toString(),
+                      label: daysMap[index],
+                    }))}
+                    placeholder="Select the day of week"
+                    value={value?.toString()}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    error={error?.message}
+                  />
+                )}
               />
-              {error && (
-                <Text className="text-red-700 font-medium">
-                  {error.message}
-                </Text>
-              )}
-            </>
+            </View>
           )}
-        />
-      </View>
-      <Button className="mt-5" onPress={() => form.handleSubmit(onSubmit)()}>
-        <Text>Save Changes</Text>
-      </Button>
-    </View>
+          {form.watch("frequency") === "monthly" && (
+            <View className="flex-col ">
+              <View className="flex-row items-center gap-x-1 mb-2">
+                <Calendar1
+                  size={16}
+                  color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
+                />
+                <Label className="text-lg">Day of The Month</Label>
+              </View>
+              <Controller
+                control={form.control}
+                name="dayOfMonth"
+                render={({
+                  field: { onChange, onBlur, value },
+                  fieldState: { error },
+                }) => (
+                  <SingleSelect
+                    selectLabel="Day of the Month"
+                    list={Array.from({ length: 31 }, (_, index) => ({
+                      value: (index + 1).toString(),
+                      label: (index + 1).toString(),
+                    }))}
+                    placeholder="Select day of the month"
+                    value={value?.toString()}
+                    onChange={onChange}
+                    onBlur={onBlur}
+                    error={error?.message}
+                  />
+                )}
+              />
+            </View>
+          )}
+
+          <MedicationTimePicker form={form} timesPerDay={timesPerDay} />
+
+          <View>
+            <View className="flex-row items-center gap-x-1 mb-2">
+              <CalendarDays
+                size={16}
+                color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
+              />
+              <Label className="text-lg">Intake Duration</Label>
+            </View>
+
+            <View className="flex-row justify-between mr-2">
+              {form.watch("frequency") === "once" ? (
+                <Text>On {form.watch("startDate") ?? "-"}</Text>
+              ) : (
+                <View>
+                  <Text className="font-semibold">
+                    Start {form.watch("startDate") ?? "-"}
+                  </Text>
+                  <Text className="font-semibold">
+                    End {form.watch("endDate") ?? "-"}
+                  </Text>
+                </View>
+              )}
+              <DateCalendarPicker
+                startDate={startDate}
+                endDate={endDate}
+                onDateChange={onDateChange}
+              />
+            </View>
+            <Controller
+              control={form.control}
+              name="startDate"
+              render={({
+                field: { onChange, onBlur, value },
+                fieldState: { error },
+              }) => (
+                <>
+                  {error && (
+                    <Text className="text-red-700 font-medium">
+                      {error.message}
+                    </Text>
+                  )}
+                </>
+              )}
+            />
+          </View>
+
+          <View>
+            <View className="flex-row items-center gap-x-1 mb-2">
+              <NotebookPen
+                size={16}
+                color={colorScheme === "dark" ? "#F4F7F4" : "#171C18"}
+              />
+              <Label className="text-lg">Notes</Label>
+            </View>
+
+            <Controller
+              control={form.control}
+              name="notes"
+              render={({
+                field: { onChange, onBlur, value },
+                fieldState: { error },
+              }) => (
+                <>
+                  <Input
+                    id="notes"
+                    placeholder="Eg: After Meal"
+                    keyboardType="default"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    value={value}
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    multiline={true}
+                    textAlignVertical="top"
+                  />
+                  {error && (
+                    <Text className="text-red-700 font-medium">
+                      {error.message}
+                    </Text>
+                  )}
+                </>
+              )}
+            />
+          </View>
+          <Button
+            className="mt-5"
+            onPress={() => form.handleSubmit(onSubmit)()}
+          >
+            <Text>Save Changes</Text>
+          </Button>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 };
 

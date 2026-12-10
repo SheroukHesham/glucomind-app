@@ -1,6 +1,4 @@
-import * as AlertDialogPrimitive from "@rn-primitives/alert-dialog";
 import { ReactNode } from "react";
-import { Text } from "react-native";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./ui/dialog";
 
 interface IProps {
@@ -23,14 +21,8 @@ export default function Alert({
       </DialogTrigger>
 
       <DialogContent
-        overlayClassName="bg-transparent"
         className="bg-background border-border items-center p-4"
-        style={
-          {
-            //   width: dialogWidth,
-            //   maxWidth: windowWidth - 32,
-          }
-        }
+
         showCloseButton={false}
       >
         <DialogTitle>{title}</DialogTitle>

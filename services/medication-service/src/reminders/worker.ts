@@ -5,7 +5,7 @@ import {
   REMINDER_WORKER_CONCURRENCY,
 } from "../config";
 import { Medication } from "../models/medication";
-import { notifyUser } from "./notify";
+// import { notifyUser } from "./notify";
 import { localNow, reminderText, reminderWindow, slotsOf } from "./pattern";
 import {
   JOB_RECONCILE,
@@ -21,6 +21,7 @@ type ReminderJobData = { medicationId: string; slot?: string };
 
 async function handleReminder(job: Job<ReminderJobData>): Promise<string> {
   const { medicationId, slot } = job.data;
+  console.log(`[reminders] firing ${medicationId} slot=${slot}`);
 
   // Scheduler created by the previous (single-slot) version. The startup reconcile replaces it.
   if (!slot) return "skipped: legacy scheduler";
@@ -61,22 +62,26 @@ async function handleReminder(job: Job<ReminderJobData>): Promise<string> {
   //   { title, body },
   //   { type: "medication-reminder", medicationId: medication.id, slot },
   // );
-  await publishNotification({
-    dedupeKey: `med:${medication.id}:${slot}:${dueAt}`, // same job retried = same key
-    recipientUserId: medication.userId,
-    type: "medication-reminder",
-    title,
-    message: body,
-    data: { medicationId: medication.id, slot },
-    priority: "high",
-  });
+  try {
+    await publishNotification({
+      dedupeKey: `med:${medication.id}:${slot}:${dueAt}`, // same job retried = same key
+      recipientUserId: medication.userId,
+      type: "medication-reminder",
+      title,
+      message: body,
+      data: { medicationId: medication.id, slot },
+      priority: "high",
+    });
 
-  // A one-time dose is done: don't let its yearly cron fire again.
-  if (medication.frequency === "once") {
-    await removeReminderSlot(medicationId, slot);
+    // A one-time dose is done: don't let its yearly cron fire again.
+    if (medication.frequency === "once") {
+      await removeReminderSlot(medicationId, slot);
+    }
+    console.log("published to notification-service");
+    return "published to notification-service";
+  } catch (error) {
+    console.error(error);
   }
-
-  return "published to notification-service";
 }
 
 export async function processJob(job: Job): Promise<string> {
@@ -102,5 +107,8 @@ export function startReminderWorker(): Worker {
     ),
   );
   worker.on("error", (err) => console.error("[reminders] worker error:", err));
+  worker.on("completed", (job, result) =>
+    console.log(`[reminders] job ${job.id} (${job.name}) finished: ${result}`),
+  );
   return worker;
 }

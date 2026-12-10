@@ -4,9 +4,11 @@ import { sendPush } from "../push/fcm";
 import { sendToUser } from "../ws/hub";
 import {
   isNotificationRequested,
+  NotificationType,
   type NotificationRequestedEvent,
 } from "./contracts/notifications";
 import { TOPICS } from "./contracts/topics";
+import { markDelivered, wasDelivered } from "../deliveries";
 
 const kafka = new Kafka({
   clientId: "notification-service",
@@ -14,20 +16,39 @@ const kafka = new Kafka({
 });
 const consumer = kafka.consumer({ groupId: "notification-service" });
 
-/**
- * One event, three effects, in this order:
- *   1. store in the inbox   (the source of truth; idempotent through the unique dedupeKey)
- *   2. push live            (WebSocket: updates the badge and the list of open apps)
- *   3. push to the phone    (FCM: best effort, covers closed and background apps)
- *
- * Throwing makes Kafka redeliver, which is safe: step 1 turns a repeat into a no-op and the
- * early return below skips steps 2 and 3 for it. Only a failure in step 1 throws; steps 2
- * and 3 are logged and swallowed, because the notification is stored and the app shows it
- * the next time it loads the inbox.
- */
-export async function handleNotificationRequested(
+const PUSH_ONLY_TYPES: ReadonlySet<NotificationType> =
+  new Set<NotificationType>(["emergency-alert", "medication-reminder"]);
+
+/** An alarm that arrives long after its moment (outage, replay) is worse than none. */
+const PUSH_ONLY_MAX_AGE_MS = 15 * 60_000;
+
+async function handlePushOnly(
   event: NotificationRequestedEvent,
 ): Promise<void> {
+  if (event.push === false) return;
+
+  const ageMs = Date.now() - Date.parse(event.occurredAt);
+  if (ageMs > PUSH_ONLY_MAX_AGE_MS) {
+    console.warn(
+      `[notifications] dropped stale ${event.type} (${Math.round(ageMs / 60_000)} min old)`,
+    );
+    return;
+  }
+  if (await wasDelivered(event.recipientUserId, event.dedupeKey)) return;
+
+  const devices = await sendPush(
+    event.recipientUserId,
+    { title: event.title, body: event.message },
+    { ...event.data, type: event.type },
+    event.priority ?? "high",
+  );
+  console.log(
+    `[notifications] ${event.type} -> ${event.recipientUserId}: ${devices} device(s)`,
+  );
+  await markDelivered(event.recipientUserId, event.dedupeKey);
+}
+
+async function handleInbox(event: NotificationRequestedEvent): Promise<void> {
   const stored = await storeNotification({
     recipientUserId: event.recipientUserId,
     dedupeKey: event.dedupeKey,
@@ -65,6 +86,13 @@ export async function handleNotificationRequested(
       err,
     );
   }
+}
+
+export async function handleNotificationRequested(
+  event: NotificationRequestedEvent,
+): Promise<void> {
+  if (PUSH_ONLY_TYPES.has(event.type)) return handlePushOnly(event);
+  return handleInbox(event);
 }
 
 export async function startNotificationConsumer(): Promise<void> {

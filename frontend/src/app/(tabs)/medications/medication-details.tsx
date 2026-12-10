@@ -49,7 +49,7 @@ const MedicationDetails = () => {
       await deleteMedication.mutate();
       router.back();
     } catch (error) {
-      Toast.show({ type: "error", text1: error.response.error });
+      Toast.show({ type: "error", text1: "Error Deleting Medication" });
     }
   };
   if (isFetching) return <Text>Loading</Text>;
@@ -164,7 +164,13 @@ const MedicationDetails = () => {
 
             <Alert
               title="Are You Sure You Want to Delete this Medication?"
-              triggerComponent={<Text>Delete Medication</Text>}
+              triggerComponent={
+                <View className="border border-destructive p-2 rounded-md w-full text-center">
+                  <Text className="text-destructive text-center">
+                    Delete Medication
+                  </Text>
+                </View>
+              }
             >
               <View className="flex-row w-full justify-between">
                 <DialogClose>

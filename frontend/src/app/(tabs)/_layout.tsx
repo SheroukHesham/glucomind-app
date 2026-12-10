@@ -136,7 +136,7 @@ export default function TabLayout() {
         headerLeft: () => {
           return (
             <View className="pl-5 flex-row items-center justify-center gap-x-3">
-              <Pressable onPress={() => router.push("/profile/about")}>
+              <Pressable onPress={() => router.push("/(tabs)/profile/about")}>
                 <Info color={colors.foreground} size={25} />
               </Pressable>
             </View>
@@ -147,7 +147,7 @@ export default function TabLayout() {
             <View className="pr-5 flex-row items-center justify-center gap-x-3">
               <Pressable
                 onPress={() => {
-                  router.push("/profile");
+                  router.push("/(tabs)/profile");
                 }}
               >
                 <User color={colors.foreground} size={25} />

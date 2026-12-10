@@ -1,6 +1,6 @@
 import CgmIndicator from "@/components/CgmIndicator";
 import { Text } from "@/components/ui/text";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLiveGlucose } from "@/hooks/useLiveGlucose";
 import MealCards from "@/components/MealCards";
@@ -69,12 +69,25 @@ export default function Index() {
     const { formattedTime, active } = formatMedicationTime(medication.times[0]);
 
     return (
-      <MedicationTracker
+      <Pressable
         key={medication._id}
-        name={medication.name}
-        time={formattedTime}
-        active={active}
-      />
+        onPress={() => {
+          console.log("pressed");
+          router.push({
+            pathname: "/(tabs)/medications/medication-details",
+            params: {
+              userId: medication.userId,
+              medicationId: medication._id,
+            },
+          });
+        }}
+      >
+        <MedicationTracker
+          name={medication.name}
+          time={formattedTime}
+          active={active}
+        />
+      </Pressable>
     );
   });
   console.log(sensor);
