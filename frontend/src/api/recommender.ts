@@ -9,6 +9,7 @@ export async function getUserMealPlan(
     const response = await apiFetch<MealPlan>(
       `${API.recommender}/recommendations/${encodeURIComponent(userId)}`,
     );
+    console.log(response);
     return response;
   } catch (error) {
     if (

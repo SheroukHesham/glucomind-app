@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { auth } from "@/firebase";
 import { fetchDeviceToken } from "@/functions/allowNotifications";
-import { getFreshToken } from "@/hooks/useLiveGlucose";
+import { getFreshToken } from "@/auth/token";
 import { useLogout } from "@/lib/queries/auth";
 import { View } from "react-native";
 

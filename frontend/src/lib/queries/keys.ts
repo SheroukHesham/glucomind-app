@@ -19,3 +19,10 @@ export const cgmKeys = {
   all: ["cgm"] as const,
   getSensor: (userId: string) => [...cgmKeys.all, "getSensor", userId] as const,
 };
+// Keys are user-independent on purpose: useNotificationSocket removes every ["notifications"]
+// query when it unmounts on sign-out, so one user's inbox can never show up for the next one.
+
+export const notificationKeys = {
+  unread: ["notifications", "unread"] as const,
+  list: ["notifications", "list"] as const,
+};

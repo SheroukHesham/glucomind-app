@@ -309,13 +309,12 @@ export async function inviteFollowers(
   return results;
 }
 
-export async function getInvitation(invitationId: string) {
-  try {
-    const invitation = await FollowerInvitation.findById({ invitationId });
-    return invitation;
-  } catch (err) {
-    console.error("Error fetching invitation: ", err);
-  }
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
+export async function getInvitation(invitationId: unknown) {
+  if (typeof invitationId !== "string" || !OBJECT_ID.test(invitationId))
+    return null;
+  return FollowerInvitation.findById(invitationId);
 }
 
 export async function invitationAction(
@@ -352,11 +351,7 @@ export async function invitationAction(
 }
 
 export async function deleteInvitation(invitationId: string) {
-  try {
-    await FollowerInvitation.findByIdAndDelete({ invitationId });
-  } catch (err) {
-    console.error("Error deleting invitation: ", err);
-  }
+  await FollowerInvitation.findByIdAndDelete(invitationId);
 }
 
 /**
@@ -455,7 +450,7 @@ async function deliverToRegisteredUser(
   const message = `${inviterName} invited you to be their follower.`;
 
   await publishNotification({
-    dedupeKey: `invite:${invitationId}`,
+    dedupeKey: `invite: ${invitationId}`,
     recipientUserId: inviteeUserId,
     type: "follower-invitation",
     title,

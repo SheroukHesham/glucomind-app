@@ -2,13 +2,13 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { InfiniteData, useQueryClient } from "@tanstack/react-query";
 
+import { getFreshToken } from "@/auth/token";
+import { notificationKeys } from "@/lib/queries/keys";
 import {
   AppNotification,
   NotificationPage,
   notificationsSocketUrl,
-} from "./api";
-import { notificationKeys } from "./queries";
-import { getFreshToken } from "@/hooks/useLiveGlucose";
+} from "@/api/notifications";
 
 type ServerMessage =
   | { type: "ready"; unreadCount: number }

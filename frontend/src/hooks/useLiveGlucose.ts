@@ -8,7 +8,7 @@ import {
   StreamStatus,
   newest,
 } from "@/api/cgmStream";
-import { auth } from "@/firebase";
+import { getFreshToken } from "@/auth/token";
 
 const log = (...args: unknown[]) => {
   if (__DEV__) console.log("[live]", ...args);
@@ -28,8 +28,6 @@ const log = (...args: unknown[]) => {
  *
  * In development the hook prints "[live] ..." lines that show exactly where it stops.
  */
-export const getFreshToken = async (): Promise<string | null> =>
-  (await auth.currentUser?.getIdToken()) ?? null;
 
 export function useLiveGlucose(userId: string | null) {
   const [reading, setReading] = useState<GlucoseReading | null>(null);

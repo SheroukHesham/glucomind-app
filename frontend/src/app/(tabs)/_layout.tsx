@@ -1,13 +1,6 @@
-import { Drawer } from "expo-router/drawer";
 import { useColorScheme } from "nativewind";
-
 import { THEME, type ColorScheme } from "../../lib/theme";
-import {
-  HeaderMenuButton,
-  HeaderProfileButton,
-  HeaderTitle,
-} from "../../components/AppHeader";
-import { useUnreadCount } from "@/notifications/queries";
+import { useUnreadCount } from "@/lib/queries/notifications";
 import { router, Tabs } from "expo-router";
 import {
   Bell,
@@ -28,75 +21,6 @@ export default function TabLayout() {
   const unread = useUnreadCount();
 
   return (
-    // <Drawer
-    //   backBehavior="history"
-    //   screenOptions={{
-    //     // Header layout: [menu]   GlucoMind   [profile]
-    //     headerLeft: () => <HeaderMenuButton colors={colors} />,
-    //     headerTitle: () => <HeaderTitle colors={colors} />,
-    //     headerRight: () => <HeaderProfileButton colors={colors} />,
-    //     headerTitleAlign: "center",
-
-    //     headerStyle: { backgroundColor: colors.card },
-    //     headerTintColor: colors.foreground,
-
-    //     drawerStyle: { backgroundColor: colors.card },
-    //     drawerActiveTintColor: colors.primary,
-    //     drawerInactiveTintColor: colors.mutedForeground,
-    //     drawerActiveBackgroundColor: colors.accent,
-    //     drawerLabelStyle: { fontWeight: "500" },
-    //     drawerItemStyle: { marginVertical: 5, borderRadius: 8 },
-
-    //     sceneStyle: { backgroundColor: colors.background },
-    //   }}
-    // >
-    //   <Drawer.Screen
-    //     name="index"
-    //     options={{ drawerLabel: "Dashboard", title: "Dashboard" }}
-    //   />
-    //   <Drawer.Screen
-    //     name="about"
-    //     options={{ drawerLabel: "About Us", title: "About Us" }}
-    //   />
-    //   <Drawer.Screen
-    //     name="meals"
-    //     options={{ drawerLabel: "Meals", title: "Meals" }}
-    //   />
-    //   <Drawer.Screen
-    //     name="medications"
-    //     options={{ drawerLabel: "Medications", title: "Medications" }}
-    //   />
-
-    //   <Drawer.Screen
-    //     name="medication-details"
-    //     options={{
-    //       title: "Medication Details",
-    //       drawerItemStyle: { display: "none" },
-    //     }}
-    //   />
-    //   <Drawer.Screen
-    //     name="medication-form"
-    //     options={{
-    //       title: "Medication",
-    //       drawerItemStyle: { display: "none" },
-    //     }}
-    //   />
-    //   <Drawer.Screen
-    //     name="profile"
-    //     options={{
-    //       title: "Profile",
-    //       drawerItemStyle: { display: "none" },
-    //     }}
-    //   />
-    //   {/* <Drawer.Screen
-    //     name="notifications"
-    //     options={{
-    //       title: "Notifications",
-    //       drawerItemStyle: { display: "none" },
-    //     }}
-    //   /> */}
-    // </Drawer>
-
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
@@ -136,7 +60,7 @@ export default function TabLayout() {
         headerLeft: () => {
           return (
             <View className="pl-5 flex-row items-center justify-center gap-x-3">
-              <Pressable onPress={() => router.push("/(tabs)/profile/about")}>
+              <Pressable onPress={() => router.push("/about")}>
                 <Info color={colors.foreground} size={25} />
               </Pressable>
             </View>
@@ -147,7 +71,7 @@ export default function TabLayout() {
             <View className="pr-5 flex-row items-center justify-center gap-x-3">
               <Pressable
                 onPress={() => {
-                  router.push("/(tabs)/profile");
+                  router.push("/profile");
                 }}
               >
                 <User color={colors.foreground} size={25} />

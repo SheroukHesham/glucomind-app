@@ -1,4 +1,4 @@
-import { getFreshToken } from "@/hooks/useLiveGlucose";
+import { getFreshToken } from "@/auth/token";
 
 export class ApiError extends Error {
   constructor(

@@ -44,8 +44,6 @@ export async function addUpdateMedication(
   userId: string,
   payload: IMedication,
 ): Promise<IMedication | null> {
-  console.log("Payload", payload);
-
   try {
     const response = await fetch(
       `${API.medication}/add_medications/${encodeURIComponent(userId)}`,

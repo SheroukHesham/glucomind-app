@@ -14,6 +14,7 @@ const Meals = () => {
     queryKey: recommenderKeys.getUserMealPlan(userId),
     queryFn: () => getUserMealPlan(userId),
   });
+  console.log(data);
   const renderMealPlan = Object.entries(data?.day_plan ?? {}).map(
     ([mealType, meal], idx) => {
       return (

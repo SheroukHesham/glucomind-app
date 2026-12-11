@@ -12,14 +12,8 @@ import {
   fetchUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
-} from "./api";
-
-// Keys are user-independent on purpose: useNotificationSocket removes every ["notifications"]
-// query when it unmounts on sign-out, so one user's inbox can never show up for the next one.
-export const notificationKeys = {
-  unread: ["notifications", "unread"] as const,
-  list: ["notifications", "list"] as const,
-};
+} from "@/api/notifications";
+import { notificationKeys } from "@/lib/queries/keys";
 
 type ListCache = InfiniteData<NotificationPage, string | undefined>;
 
@@ -50,23 +44,32 @@ export function useMarkRead() {
     onMutate: async (id: string) => {
       await qc.cancelQueries({ queryKey: notificationKeys.list });
       const cache = qc.getQueryData<ListCache>(notificationKeys.list);
-      const wasUnread = cache?.pages.some((p) => p.items.some((n) => n.id === id && !n.read));
+      const wasUnread = cache?.pages.some((p) =>
+        p.items.some((n) => n.id === id && !n.read),
+      );
 
-      qc.setQueryData<ListCache>(notificationKeys.list, (old) =>
-        old && {
-          ...old,
-          pages: old.pages.map((p) => ({
-            ...p,
-            items: p.items.map((n) => (n.id === id ? { ...n, read: true } : n)),
-          })),
-        },
+      qc.setQueryData<ListCache>(
+        notificationKeys.list,
+        (old) =>
+          old && {
+            ...old,
+            pages: old.pages.map((p) => ({
+              ...p,
+              items: p.items.map((n) =>
+                n.id === id ? { ...n, read: true } : n,
+              ),
+            })),
+          },
       );
       if (wasUnread) {
-        qc.setQueryData<number>(notificationKeys.unread, (c) => Math.max((c ?? 1) - 1, 0));
+        qc.setQueryData<number>(notificationKeys.unread, (c) =>
+          Math.max((c ?? 1) - 1, 0),
+        );
       }
     },
     // The server's number is the truth: it replaces whatever we guessed.
-    onSuccess: ({ unreadCount }) => qc.setQueryData(notificationKeys.unread, unreadCount),
+    onSuccess: ({ unreadCount }) =>
+      qc.setQueryData(notificationKeys.unread, unreadCount),
     onError: () => {
       qc.invalidateQueries({ queryKey: notificationKeys.list });
       qc.invalidateQueries({ queryKey: notificationKeys.unread });
@@ -80,14 +83,19 @@ export function useMarkAllRead() {
     mutationFn: markAllNotificationsRead,
     onSuccess: ({ unreadCount }) => {
       qc.setQueryData(notificationKeys.unread, unreadCount);
-      qc.setQueryData<ListCache>(notificationKeys.list, (old) =>
-        old && {
-          ...old,
-          pages: old.pages.map((p) => ({
-            ...p,
-            items: p.items.map((n): AppNotification => ({ ...n, read: true })),
-          })),
-        },
+      qc.setQueryData<ListCache>(
+        notificationKeys.list,
+        (old) =>
+          old && {
+            ...old,
+            pages: old.pages.map((p) => ({
+              ...p,
+              items: p.items.map((n): AppNotification => ({
+                ...n,
+                read: true,
+              })),
+            })),
+          },
       );
     },
   });

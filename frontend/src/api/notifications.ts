@@ -1,5 +1,5 @@
-import { apiFetch } from "@/api/client";
 import { API } from "@/config/api";
+import { apiFetch } from "./client";
 
 export type NotificationType =
   | "medication-reminder"
@@ -50,5 +50,6 @@ export const markAllNotificationsRead = () =>
   });
 
 /** http://host/notifications -> ws://host/notifications/ws  (https -> wss) */
+
 export const notificationsSocketUrl = (): string =>
   `${API.notifications.replace(/^http/, "ws")}/ws`;

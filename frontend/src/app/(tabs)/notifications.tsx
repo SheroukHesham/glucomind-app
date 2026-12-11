@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -7,15 +7,17 @@ import {
   View,
 } from "react-native";
 import { useRouter, type Href } from "expo-router";
-import type { AppNotification } from "@/notifications/api";
+import type { AppNotification } from "@/api/notifications";
 import {
   useMarkAllRead,
   useMarkRead,
   useNotificationList,
   useUnreadCount,
-} from "@/notifications/queries";
+} from "@/lib/queries/notifications";
 import { useThemeColors } from "@/hooks/use-theme-color";
 import { Text } from "@/components/ui/text";
+import { useInvitationResponse } from "@/lib/queries/emergency";
+import Toast from "react-native-toast-message";
 
 /** Where tapping a notification goes. Adjust the paths to your routes. */
 function destination(n: AppNotification): Href | null {
@@ -52,6 +54,10 @@ export default function NotificationsScreen() {
   const list = useNotificationList();
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
+  const response = useInvitationResponse();
+  const [answered, setAnswered] = useState<
+    Record<string, "accepted" | "declined">
+  >({});
 
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -63,6 +69,29 @@ export default function NotificationsScreen() {
     },
     [markRead, router],
   );
+
+  const respond = async (
+    n: AppNotification,
+    status: "accepted" | "declined",
+  ) => {
+    const invitationId = n.data.invitationId;
+    console.log(invitationId);
+    if (!invitationId) return;
+    try {
+      await response.mutateAsync({ invitationId, status });
+      setAnswered((prev) => ({
+        ...prev,
+        [n.id]: status === "accepted" ? "accepted" : "declined",
+      }));
+      if (!n.read) markRead.mutate(n.id);
+    } catch (err) {
+      console.log(err);
+      Toast.show({
+        type: "error",
+        text1: "An error occurred responding to request.",
+      });
+    }
+  };
 
   if (list.isPending) {
     return (
@@ -133,36 +162,65 @@ export default function NotificationsScreen() {
               backgroundColor: item.read ? "transparent" : colors.card,
             }}
           >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-            >
-              {!item.read && (
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: colors.primary,
-                  }}
-                />
-              )}
-              <Text
-                style={{
-                  flex: 1,
-
-                  fontWeight: item.read ? "400" : "700",
-                }}
-                numberOfLines={1}
+            <View>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
-                {item.title}
-              </Text>
-              <Text variant={"muted"} style={{ fontSize: 12 }}>
-                {timeAgo(item.createdAt)}
+                {!item.read && (
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: colors.primary,
+                    }}
+                  />
+                )}
+                <Text
+                  style={{
+                    flex: 1,
+
+                    fontWeight: item.read ? "400" : "700",
+                  }}
+                  numberOfLines={1}
+                >
+                  {item.title}
+                </Text>
+                <Text
+                  variant={"muted"}
+                  style={{ fontSize: 12 }}
+                  className="flex-row self-end "
+                >
+                  {timeAgo(item.createdAt)}
+                </Text>
+              </View>
+              <Text variant={"muted"} style={{ marginTop: 4 }}>
+                {item.message}
               </Text>
             </View>
-            <Text variant={"muted"} style={{ marginTop: 4 }}>
-              {item.message}
-            </Text>
+            {item.type === "follower-invitation" &&
+              (answered[item.id] ? (
+                <Text variant={"muted"} className="mt-4">
+                  {answered[item.id] === "accepted" ? "Accepted" : "Declined"}
+                </Text>
+              ) : (
+                <View className="flex-row items-center justify-around mt-4">
+                  <Pressable
+                    disabled={response.isPending}
+                    onPress={() => respond(item, "accepted")}
+                    className="border border-primary px-14 py-2 rounded-md bg-border"
+                  >
+                    <Text className="text-primary">Accept</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={response.isPending}
+                    onPress={() => respond(item, "declined")}
+                    className="border border-destructive px-14 py-2 rounded-md bg-destructive-foreground"
+                  >
+                    <Text className="text-destructive">Decline</Text>
+                  </Pressable>
+                </View>
+              ))}
           </Pressable>
         )}
       />

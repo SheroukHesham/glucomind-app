@@ -50,16 +50,18 @@ export function createFollowerInvitationRouter(): Router {
 
   //   Authorization: Bearer <Firebase ID token>
   //  only hit by recipient
-  // body: {invitationId:string ,status: "accept" | "decline}
+  // body: {invitationId:string ,status: "accepted" | "declined}
   router.put("/followers/invite/response", requireAuth, async (req, res) => {
+    console.log("received");
+
     try {
       const invitationDetails = await getInvitation(req.body?.invitationId);
       if (invitationDetails.inviteeUserId !== res.locals.userId) {
-        res.status(403).json({ message: "Forbidden Request" });
         console.error("Forbidden invitation response request");
+        return res.status(403).json({ message: "Forbidden Request" });
       }
 
-      if (req.body?.status !== "accepted" || req.body?.status !== "declined")
+      if (req.body?.status !== "accepted" && req.body?.status !== "declined")
         throw new Error("Invalid status");
       const invitation = await invitationAction(
         req.body?.invitationId,
@@ -72,17 +74,16 @@ export function createFollowerInvitationRouter(): Router {
           invitation.inviteeUserId,
         );
         //todo: if created successfully, delete from invitations
-        res.status(201).json({ invitation, relationship });
+        return res.status(201).json({ invitation, relationship });
       }
     } catch (err) {
       if (err instanceof InvitationError) {
-        res
+        return res
           .status(STATUS_BY_CODE[err.code])
           .json({ error: err.message, code: err.code });
-        return;
       }
       console.error("Inviting followers failed:", err);
-      res.status(500).json({ error: "Internal server error" });
+      return res.status(500).json({ error: "Internal server error" });
     }
   });
 

@@ -79,6 +79,22 @@ function AppShell() {
 
             <Stack.Protected guard={!!user}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="profile"
+                options={{
+                  title: "Profile",
+                  headerBackTitle: "Back",
+                  headerTitleAlign: "center",
+                }}
+              />
+              <Stack.Screen
+                name="about"
+                options={{
+                  title: "About",
+                  headerBackTitle: "Back",
+                  headerTitleAlign: "center",
+                }}
+              />
             </Stack.Protected>
           </Stack>
         </SafeAreaView>
