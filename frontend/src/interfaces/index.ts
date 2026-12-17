@@ -1,4 +1,4 @@
-import { MEDICATION_FREQUENCIES, TMedicationFrequency } from "@/types";
+import { TMedicationFrequency } from "@/types";
 import { RegisterFormValues } from "@/validations";
 import { UseFormReturn } from "react-hook-form";
 import { KeyboardTypeOptions } from "react-native";
@@ -32,14 +32,20 @@ export interface IUser {
   medications: IMedications[];
 }
 
+export interface IUserInfo {
+  name: string;
+  email: string;
+  password: string;
+  age: string;
+  gender: "Male" | "Female";
+}
+
+export interface IUserAuth extends IUserInfo {
+  password: string;
+}
+
 export interface IRegistrationData {
-  auth: {
-    name: string;
-    email: string;
-    password: string;
-    age: string;
-    gender: "Male" | "Female";
-  };
+  auth: IUserAuth;
   followers: IEmergency[];
   diet: {
     dailyCalories: number;
@@ -154,4 +160,11 @@ export interface ISensorInfo {
   sensorId: string;
   pairedAt: Date;
   lastSeenAt: Date;
+}
+
+export interface IStats24H {
+  averageGlucose: number;
+  highestReading: number;
+  lowestReading: number;
+  message?: string;
 }

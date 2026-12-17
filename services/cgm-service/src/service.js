@@ -6,8 +6,10 @@ const {
   getLastReadingByUser,
   Cgm,
   getCgmDataToday,
+  getReadingsRange,
 } = require("./db.js");
 
+const DAY_MS = 24 * 3600_000;
 class CgmService {
   /**
    *
@@ -135,13 +137,37 @@ class CgmService {
     return { userId: uid, glucoseLevel, trend };
   }
 
+  async getLast24h(userId, from) {
+    const now = new Date();
+    const floor = new Date(now.getTime() - DAY_MS);
+    const start = from && from > floor ? from : floor;
+
+    const rows = await getReadingsRange(userId, start, now);
+
+    // Dedupe by timestamp (the midnight rollover can briefly expose a reading in both stores)
+    const byTime = new Map();
+    for (const r of rows) {
+      const t = new Date(r.timestamp).getTime();
+      if (t > start.getTime()) {
+        byTime.set(t, {
+          _id: String(r._id ?? `${userId}:${t}`), // fallback if history rows have no _id
+          glucoseLevel: r.glucoseLevel,
+          timestamp: new Date(t),
+        });
+      }
+    }
+    return [...byTime.values()].sort((a, b) => a.timestamp - b.timestamp);
+  }
+
   /**
    *
    * @param {string} userId
    * @returns
    */
-  async getDayReadings(userId) {
-    const user = await Cgm.findOne({ userId }).lean();
+  async getDayReadings(userId, from) {
+    const user = await Cgm.findOne({
+      userId,
+    }).lean();
     if (!user) return [];
 
     const readings = [...user.readings].sort(

@@ -72,7 +72,7 @@ export async function updateUser(
 
 export async function getUserById(userId: string) {
   try {
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).lean();
     if (user) {
       return user;
     } else {

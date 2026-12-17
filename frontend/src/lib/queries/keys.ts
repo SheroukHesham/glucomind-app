@@ -18,6 +18,11 @@ export const medicationKeys = {
 export const cgmKeys = {
   all: ["cgm"] as const,
   getSensor: (userId: string) => [...cgmKeys.all, "getSensor", userId] as const,
+  getStatus24H: (userId: string) =>
+    [...cgmKeys.all, "get24HStatus", userId] as const,
+  getAGPReport: (userId: string) =>
+    [...cgmKeys.all, "agpReport", userId] as const,
+  glucoseKey: (userId: string) => ["glucose", "24h", userId] as const,
 };
 // Keys are user-independent on purpose: useNotificationSocket removes every ["notifications"]
 // query when it unmounts on sign-out, so one user's inbox can never show up for the next one.
@@ -25,4 +30,8 @@ export const cgmKeys = {
 export const notificationKeys = {
   unread: ["notifications", "unread"] as const,
   list: ["notifications", "list"] as const,
+};
+export const userKeys = {
+  all: ["user"] as const,
+  getUser: (userId: string) => [...userKeys.all, "getUser", userId] as const,
 };

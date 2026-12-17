@@ -31,7 +31,12 @@
     },
     "plugins": [
       "@react-native-firebase/app",
-      ["./plugins/pin-firebase-bom.js", { "bom": "34.17.0" }],
+      [
+        "./plugins/pin-firebase-bom.js",
+        {
+          "bom": "34.17.0"
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -51,7 +56,8 @@
       ],
       "expo-build-properties",
       "@react-native-firebase/messaging",
-      "@react-native-firebase/auth"
+      "@react-native-firebase/auth",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -12,11 +12,12 @@ import { router } from "expo-router";
 import { medicationKeys, recommenderKeys } from "@/lib/queries/keys";
 import MedicationTracker from "@/components/MedicationTracker";
 import { getUserMedications } from "@/api/medications";
-import { formatMedicationTime } from "../../functions";
+import { formatMedicationTime, glucoseColor } from "../../functions";
 import { useColorScheme } from "nativewind";
 import { useUser } from "@/auth/authProvider";
 import { useThemeColors } from "@/hooks/use-theme-color";
 import { useConnectSensor, useGetSensor } from "@/lib/queries/cgm";
+import { trendArrow } from "@/api/cgmStream";
 
 //todo: trend arrow
 export default function Index() {
@@ -103,7 +104,21 @@ export default function Index() {
         <View className="flex-col gap-y-3 min-h-60  ">
           <Text variant={"h3"}>Live Reading</Text>
           {sensor ? (
-            <CgmIndicator value={reading?.glucoseLevel || 0} />
+            <View className="mb-5">
+              <CgmIndicator value={reading?.glucoseLevel || 0} />
+              <View className="flex-row gap-x-1 items-center self-end mt-5 mr-14">
+                <Text
+                  className={`capitalize font-semibold`}
+                  style={{
+                    color: glucoseColor(reading?.glucoseLevel ?? 80, colors),
+                  }}
+                >
+                  {reading?.trend}
+                </Text>
+                {reading?.trend &&
+                  trendArrow(reading?.trend, colors, reading.glucoseLevel)}
+              </View>
+            </View>
           ) : (
             <Button
               onPress={() => {
@@ -127,19 +142,16 @@ export default function Index() {
             }}
           >
             <View className="flex-row items-center">
-              <Text className="text-center justify-self-center">
+              <Text className="text-center justify-self-center ">
                 Go to Meals
               </Text>
-              <ArrowRight
-                size={16}
-                color={colorScheme === "dark" ? "#4C9B62" : "#35784A"}
-              />
+              <ArrowRight size={16} color={colors.primary} />
             </View>
           </Button>
         </View>
 
         <View className="flex-col gap-y-3 w-full ">
-          <Text variant={"h3"}>Today's Medications</Text>
+          <Text variant={"h3"}>Upcoming Medications</Text>
           <View className="flex-col gap-6">{renderMedications}</View>
           <Button
             variant={"link"}
@@ -149,13 +161,10 @@ export default function Index() {
             }}
           >
             <View className="flex-row items-center">
-              <Text className="text-center justify-self-center">
+              <Text className="text-center justify-self-center ">
                 Go to Medications
               </Text>
-              <ArrowRight
-                size={16}
-                color={colorScheme === "dark" ? "#4C9B62" : "#35784A"}
-              />
+              <ArrowRight size={16} color={colors.primary} />
             </View>
           </Button>
         </View>

@@ -9,6 +9,9 @@ import {
   newest,
 } from "@/api/cgmStream";
 import { getFreshToken } from "@/auth/token";
+import { cgmKeys } from "@/lib/queries/keys";
+import { useQueryClient } from "@tanstack/react-query";
+import { appendToCache } from "@/functions";
 
 const log = (...args: unknown[]) => {
   if (__DEV__) console.log("[live]", ...args);
@@ -33,17 +36,28 @@ export function useLiveGlucose(userId: string | null) {
   const [reading, setReading] = useState<GlucoseReading | null>(null);
   const [status, setStatus] = useState<StreamStatus>("idle");
   const [lastClose, setLastClose] = useState<CloseInfo | null>(null);
+  const queryClient = useQueryClient();
+
   useEffect(() => {
     if (!userId) return;
+    const key = cgmKeys.glucoseKey(userId);
     let cancelled = false;
+
+    const refill = () => {
+      if (queryClient.getQueryData(key))
+        queryClient.invalidateQueries({ queryKey: key });
+    };
 
     const loadSnapshot = async () => {
       try {
         const token = await getFreshToken();
         console.log(token);
         if (!token) return;
-        const snapshot = await fetchCurrentReading(userId, token);
-        if (!cancelled && snapshot) setReading((c) => newest(c, snapshot));
+        const snapshot = await fetchCurrentReading(userId);
+        if (!cancelled && snapshot) {
+          setReading((c) => newest(c, snapshot));
+          appendToCache(queryClient, key, userId, snapshot);
+        }
       } catch (error) {
         log("snapshot request failed:", error);
       }
@@ -54,12 +68,16 @@ export function useLiveGlucose(userId: string | null) {
       getToken: getFreshToken,
       onReading: (next) => {
         setReading((current) => newest(current, next));
+        if (appendToCache(queryClient, key, userId, next)) refill();
       },
       onStatus: (next) => {
         log("status ->", next);
         setStatus(next);
       },
-      onConnected: loadSnapshot,
+      onConnected: () => {
+        void loadSnapshot();
+        refill();
+      },
       onClose: (info) => {
         log("connection closed: code", info.code, info.reason || "(no reason)");
         setLastClose(info);
@@ -80,7 +98,7 @@ export function useLiveGlucose(userId: string | null) {
       subscription.remove();
       client.stop();
     };
-  }, [userId]);
+  }, [userId, queryClient]);
 
   return { reading, status, lastClose };
 }

@@ -1,7 +1,11 @@
+import glucose from "@/app/(tabs)/glucose";
+import { glucoseColor, glucoseGradient } from "@/functions";
+import { useThemeColors } from "@/hooks/use-theme-color";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-export default function GlucoseGauge({ value }: { value: number }) {
+export default function CgmIndicator({ value }: { value: number }) {
+  const { colors } = useThemeColors();
   const minVal = 40;
   const maxVal = 300;
   const radius = 100;
@@ -60,7 +64,7 @@ export default function GlucoseGauge({ value }: { value: number }) {
   L ${baseX - (pointerWidth / 2) * px} ${baseY - (pointerWidth / 2) * py}
   Z
 `;
-
+  const { color1, color2, color3 } = glucoseGradient(value, colors);
   return (
     <View style={styles.container}>
       <View style={styles.gaugeWrapper}>
@@ -73,9 +77,9 @@ export default function GlucoseGauge({ value }: { value: number }) {
               x2="100%" // End at the right
               y2="100%" // End at the bottom (Creates a diagonal gradient)
             >
-              <Stop offset="0%" stopColor="#3AB119" stopOpacity="1" />
-              <Stop offset="50%" stopColor="#31b44b" stopOpacity="1" />
-              <Stop offset="100%" stopColor="#202f1c" stopOpacity="1" />
+              <Stop offset="0%" stopColor={color1} stopOpacity="1" />
+              <Stop offset="50%" stopColor={color2} stopOpacity="1" />
+              <Stop offset="100%" stopColor={color3} stopOpacity="1" />
             </LinearGradient>
           </Defs>
           {/* Background Dark Track */}
@@ -97,18 +101,31 @@ export default function GlucoseGauge({ value }: { value: number }) {
           <Path
             d={progressArc}
             fill="none"
-            stroke="#3AB119"
+            // stroke="#3AB119"
+            stroke={glucoseColor(value, colors)}
             strokeWidth={strokeWidth}
             strokeLinecap="round"
           />
 
           {/* Pointer behind the value circle */}
-          <Path d={pointerPath} fill="#3AB119" />
+          <Path d={pointerPath} fill={glucoseColor(value, colors)} />
         </Svg>
 
         {/* Center Value Badge Overlay */}
-        <View style={styles.centerBadge}>
-          <Text style={styles.valueText}>{value !== 0 ? value : "-"}</Text>
+        <View
+          style={[
+            styles.centerBadge,
+            {
+              borderColor: glucoseColor(value, colors),
+            },
+          ]}
+          // className={`border-[${glucoseColor(value, colors)}]`}
+        >
+          <Text
+            style={[styles.valueText, { color: glucoseColor(value, colors) }]}
+          >
+            {value !== 0 ? value : "-"}
+          </Text>
           <Text style={styles.unitText}>mg/dL</Text>
         </View>
       </View>
@@ -133,7 +150,7 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     backgroundColor: "#1f1f20",
     borderWidth: 4,
-    borderColor: "#3AB119",
+    // borderColor: "#3AB119",
     alignItems: "center",
     justifyContent: "center",
     elevation: 4,

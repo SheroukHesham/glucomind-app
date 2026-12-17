@@ -1,6 +1,5 @@
 import { invitationResponse } from "@/api/emergency";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Toast from "react-native-toast-message";
 import { notificationKeys } from "./keys";
 
 export function useInvitationResponse() {

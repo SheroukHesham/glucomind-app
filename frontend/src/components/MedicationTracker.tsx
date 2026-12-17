@@ -5,6 +5,8 @@ import { Pressable, View } from "react-native";
 import { Button } from "./ui/button";
 import { Check } from "lucide-react-native";
 import { router } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { useThemeColors } from "@/hooks/use-theme-color";
 
 interface IProps {
   name: string;
@@ -14,51 +16,70 @@ interface IProps {
 
 const MedicationTracker = ({ name, time, active }: IProps) => {
   const [tracked, setTracked] = useState<boolean>(false);
+  const { colors } = useThemeColors();
   //   todo: only glow when time to take
   return (
-    <View
-      className=" w-full rounded-lg py-2 px-5 flex-row justify-between items-center bg-secondary border  border-border "
-      style={
-        active && {
-          shadowColor: "#4C9B62",
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 1,
-          shadowRadius: 12,
-          elevation: 15,
-        }
-      }
-    >
-      <View className="flex-col flex-1  justify-center gap-x-2 ">
-        <Text className=" text-xl flex-1 capitalize">{name}</Text>
-        <Text className="tracking-wider text-base text-primary font-semibold">
-          At {time}
-        </Text>
-      </View>
-      <Button
-        variant={"outline"}
-        className={`w-fit`}
-        style={{
-          backgroundColor: tracked ? "#279305" : "#171C18",
-          borderColor: tracked ? "#4C9B62" : "#344238",
-        }}
+    <View>
+      {active ? (
+        <LinearGradient
+          colors={["#202f1c", "#2e4d34", "#202f1c"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          className="absolute inset-0"
+        >
+          <View className=" w-full rounded-lg py-2 px-5 flex-row justify-between items-center border border-border  ">
+            <View className="flex-col flex-1 gap-y-2 ">
+              <Text className=" text-xl capitalize text-wrap  ">{name}</Text>
+              <Text className="tracking-wider text-base font-semibold ">
+                {time}
+              </Text>
+            </View>
+            <Button
+              variant={"outline"}
+              className={`size-6 p-0 rounded-full`}
+              style={{
+                backgroundColor: tracked ? colors.primary : "#171C18",
+                borderColor: tracked ? "#4C9B62" : "#344238",
+              }}
 
-        onPress={() => {
-          setTracked((prev) => !prev);
-        }}
-      >
-        {tracked ? (
-          <View className="items-center flex-row gap-x-2 ">
-            <Check
-              size={20}
-              className="size-4 text-foreground "
-              strokeWidth={3}
-            />
-            <Text>Tracked</Text>
+              onPress={() => {
+                setTracked((prev) => !prev);
+              }}
+            >
+              <Check
+                size={16}
+                color={tracked ? colors.foreground : "transparent"}
+              />
+            </Button>
           </View>
-        ) : (
-          <Text>Track</Text>
-        )}
-      </Button>
+        </LinearGradient>
+      ) : (
+        <View className=" w-full rounded-lg py-2 px-5 flex-row justify-between items-center border border-border  ">
+          <View className="flex-col flex-1 gap-y-2 ">
+            <Text className=" text-xl capitalize text-wrap  ">{name}</Text>
+            <Text className="tracking-wider text-base font-semibold ">
+              {time}
+            </Text>
+          </View>
+          <Button
+            variant={"outline"}
+            className={`size-6 p-0 rounded-full`}
+            style={{
+              backgroundColor: tracked ? colors.primary : "#171C18",
+              borderColor: tracked ? "#4C9B62" : "#344238",
+            }}
+
+            onPress={() => {
+              setTracked((prev) => !prev);
+            }}
+          >
+            <Check
+              size={16}
+              color={tracked ? colors.foreground : "transparent"}
+            />
+          </Button>
+        </View>
+      )}
     </View>
   );
 };

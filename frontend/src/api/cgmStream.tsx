@@ -9,6 +9,10 @@
  *   close code 1006 = the connection could not be established (handshake failed)
  */
 
+import { glucoseColor } from "@/functions";
+import { ThemeColors } from "@/lib/theme";
+import { MoveRight, TrendingDown, TrendingUp } from "lucide-react-native";
+
 export type Trend = "steady" | "rising" | "falling";
 
 export interface GlucoseReading {
@@ -53,14 +57,18 @@ export function newest(
     : current;
 }
 
-export function trendArrow(trend: Trend): string {
+export function trendArrow(
+  trend: Trend,
+  colors: ThemeColors,
+  glucoseLevel: number,
+) {
   switch (trend) {
     case "rising":
-      return "↑";
+      return <TrendingUp color={glucoseColor(glucoseLevel, colors)} />;
     case "falling":
-      return "↓";
+      return <TrendingDown color={glucoseColor(glucoseLevel, colors)} />;
     case "steady":
-      return "→";
+      return <MoveRight color={glucoseColor(glucoseLevel, colors)} />;
   }
 }
 

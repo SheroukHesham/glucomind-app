@@ -8,6 +8,7 @@ const { attachClientStream } = require("./live/clientSocket");
 const WebSocket = require("ws");
 const express = require("express");
 const CgmService = require("./service.js");
+const { requireAuth } = require("./middleware/requireAuth.js");
 const cgmService = new CgmService();
 
 const app = express();
@@ -88,7 +89,7 @@ wss.on("connection", (ws) => {
 /**
  * @returns {{glucoseLevel: number,timestamp:DateTime,trend: "steady"|"rising"|"falling",_id: string}}
  */
-app.get("/cgm/current/:userId", async (req, res) => {
+app.get("/cgm/current/:userId", requireAuth, async (req, res) => {
   try {
     const reading = await cgmService.getCurrentReading(req.params.userId);
     if (!reading)
@@ -100,7 +101,7 @@ app.get("/cgm/current/:userId", async (req, res) => {
   }
 });
 
-app.get("/cgm/agp-report/:userId", async (req, res) => {
+app.get("/cgm/agp-report/:userId", requireAuth, async (req, res) => {
   try {
     const { buffer, filename } = await generateAgpReport(req.params.userId, {
       days: req.query.days,
@@ -108,11 +109,9 @@ app.get("/cgm/agp-report/:userId", async (req, res) => {
       profile: req.query.profile,
       patientName: req.query.patientName,
     });
-    res.setHeader(
-      "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    );
+    res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Content-Length", buffer.length);
     res.send(buffer);
   } catch (err) {
     if (err.code === "INSUFFICIENT_DATA") {
@@ -127,25 +126,28 @@ app.get("/cgm/agp-report/:userId", async (req, res) => {
 });
 
 // Function returns the cgm data for past 24 hours
-app.get("/cgm/last24h/:userId", async (req, res) => {
-  const { userId } = req.params;
+app.get("/cgm/last24h", requireAuth, async (req, res) => {
+  const userId = res.locals.userId;
+  if (!userId) return res.status(400).json({ error: "userId is required" });
 
-  if (!userId) {
-    return res.status(400).json({ error: "userId is required" });
+  let from;
+  if (req.query.from) {
+    from = new Date(String(req.query.from));
+    if (Number.isNaN(from.getTime())) {
+      return res.status(400).json({ error: "Invalid 'from' date" });
+    }
   }
 
   try {
-    const readings = await cgmService.getDayReadings(userId);
-    res.json({
-      readings,
-    });
+    const readings = await cgmService.getLast24h(userId, from);
+    res.json({ readings });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch readings" });
   }
 });
 
-app.get("/cgm/stats/last24h/:userId", async (req, res) => {
+app.get("/cgm/stats/last24h/:userId", requireAuth, async (req, res) => {
   try {
     const stats = await cgmService.getCgmStatsLast24h(req.params.userId);
     res.json(stats);

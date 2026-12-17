@@ -3,6 +3,7 @@ import cors from "cors";
 import { createAuthRouter } from "./routes/auth.routes";
 import { UserService } from "./service";
 import { startRegistrationConsumer } from "./Kafka/consumers";
+import { requireAuth } from "./middleware/requireAuth";
 const userService = new UserService();
 const { createSettingsRouter } = require("./routes/settings.routes");
 
@@ -18,42 +19,42 @@ const GENDERS = ["Male", "Female"];
 const isNonEmptyString = (value: unknown) =>
   typeof value === "string" && value.trim().length > 0;
 
-app.post("/register", async (req, res) => {
-  const userData = req.body;
+// app.post("/register", async (req, res) => {
+//   const userData = req.body;
 
-  if (
-    !userData ||
-    !isNonEmptyString(userData.name) ||
-    !isNonEmptyString(userData.email) ||
-    !isNonEmptyString(userData.password) ||
-    !userData.number ||
-    !GENDERS.includes(userData.gender)
-  ) {
-    return res
-      .status(400)
-      .json({ error: "Incomplete or invalid user information." });
-  }
+//   if (
+//     !userData ||
+//     !isNonEmptyString(userData.name) ||
+//     !isNonEmptyString(userData.email) ||
+//     !isNonEmptyString(userData.password) ||
+//     !userData.number ||
+//     !GENDERS.includes(userData.gender)
+//   ) {
+//     return res
+//       .status(400)
+//       .json({ error: "Incomplete or invalid user information." });
+//   }
 
-  try {
-    const savedUser = await userService.registerUser(userData);
-    res.status(201).json(savedUser);
-  } catch (error) {
-    if (error && error.code === 11000) {
-      return res.status(409).json({ error: "Email already registered" });
-    }
-    return res.status(500).json({ error: "Failed to register user" });
-  }
-});
+//   try {
+//     const savedUser = await userService.registerUser(userData);
+//     res.status(201).json(savedUser);
+//   } catch (error) {
+//     if (error && error.code === 11000) {
+//       return res.status(409).json({ error: "Email already registered" });
+//     }
+//     return res.status(500).json({ error: "Failed to register user" });
+//   }
+// });
 
-app.post("/logout", async (req, res) => {
-  const { fcmToken } = req.body || {};
-  if (isNonEmptyString(fcmToken))
-    await userService.unregisterDevice(fcmToken).catch(console.error);
-  res.status(204).end();
-});
+// app.post("/logout", async (req, res) => {
+//   const { fcmToken } = req.body || {};
+//   if (isNonEmptyString(fcmToken))
+//     await userService.unregisterDevice(fcmToken).catch(console.error);
+//   res.status(204).end();
+// });
 
-app.get("/user/:id", async (req, res) => {
-  const userId = req.params.id;
+app.get("/user", requireAuth, async (req, res) => {
+  const userId = res.locals.userId;
   if (!userId || !isNonEmptyString(userId)) {
     return res.status(400).json({ error: "User ID is required." });
   }

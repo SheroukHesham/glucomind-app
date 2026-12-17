@@ -19,22 +19,33 @@ import {
   isDevicePlatform,
 } from "./Kafka/contracts/device-tokens";
 import { isValidTimezone } from "./Kafka/contracts/user-settings";
-import {
-  DietSlice,
-  EmergencySlice,
-  RegistrationInput,
-} from "./Kafka/contracts/registration";
+import { DietSlice, EmergencySlice } from "./Kafka/contracts/registration";
 import { RegistrationAttempt } from "./models/registrationAttempt";
 
 export interface LoginResult {
   user: { id: string; name: string; email: string };
   firebaseToken: string;
 }
+export interface IAuth {
+  password: string;
+  _id?: string;
+  email: string;
+  name: string;
+  age: string;
+  gender: "Male" | "Female";
+  status: "PENDING" | "COMPLETED";
+}
+
+export interface IRegistration {
+  auth: IAuth;
+  diet: DietSlice;
+  followers: EmergencySlice[];
+}
 
 export class UserService {
   constructor() {}
 
-  async registerUser(registrationData: RegistrationInput) {
+  async registerUser(registrationData: IRegistration) {
     const { auth, diet, followers } = registrationData;
     const user = await saveUser({ ...auth, status: "PENDING" });
     if (!user) throw new Error("User was not saved");
@@ -121,7 +132,8 @@ export class UserService {
       if (!user) {
         throw new Error("User not found.");
       }
-      return { email: user.email };
+      const { password, status, ...rest } = user;
+      return { ...rest };
     } catch (error) {
       throw new Error(error);
     }

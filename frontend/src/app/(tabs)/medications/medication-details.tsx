@@ -88,7 +88,7 @@ const MedicationDetails = () => {
             formType="edit"
           />
         ) : (
-          <View className="rounded-lg bg-secondary border border-border p-5  gap-y-3 ">
+          <View className="rounded-lg border border-border p-5  gap-y-3 ">
             <Text className="text-2xl capitalize font-bold">{name}</Text>
 
             {dosage && (

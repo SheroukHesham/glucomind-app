@@ -50,7 +50,7 @@ const MedicationCard = ({ medication }: IProps) => {
   return (
     <Pressable
       onPress={handlePress}
-      className="w-full rounded-lg py-2 px-5 bg-secondary border border-border flex-col active:opacity-70"
+      className="w-full rounded-lg py-2 px-5  border border-border flex-col active:opacity-70"
     >
       <View className="flex-col flex-1">
         <Text className="text-xl capitalize mb-1">{name}</Text>
